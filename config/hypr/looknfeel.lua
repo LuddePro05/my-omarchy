@@ -224,6 +224,20 @@ hl.window_rule({
   opacity = "0.88 0.82 1.0",
 })
 
+-- Firefox / Zen frosted glass transparency (matches Chrome & topbar 0.88 alpha, solid in fullscreen and PiP)
+hl.window_rule({
+  match = { class = "([fF]irefox|org\\.mozilla\\.firefox|zen|librewolf)" },
+  opacity = "0.88 0.82 1.0",
+})
+hl.window_rule({
+  match = { initial_class = "([fF]irefox|org\\.mozilla\\.firefox|zen|librewolf)" },
+  opacity = "0.88 0.82 1.0",
+})
+hl.window_rule({
+  match = { class = "([fF]irefox|org\\.mozilla\\.firefox|zen|librewolf)", title = "(Picture.?in.?[Pp]icture)" },
+  opacity = "1.0 1.0 1.0",
+})
+
 -- Obsidian frosted glass transparency (pronounced frosted glass effect, solid in fullscreen)
 hl.window_rule({
   match = { class = "([oO]bsidian|md\\.obsidian\\.Obsidian)" },

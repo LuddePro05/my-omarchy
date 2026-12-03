@@ -42,6 +42,19 @@ cp -a "$SCRIPT_DIR/config/"* "$HOME/.config/"
 mkdir -p "$HOME/.config/chromium/extensions"
 cp -a "$SCRIPT_DIR/extensions/chromium-theme-catppuccin-mocha" "$HOME/.config/chromium/extensions/catppuccin-mocha-blue"
 
+# Ensure Firefox frosted glass OS-matched CSS and user.js are installed in existing profiles
+if [ -d "$SCRIPT_DIR/extensions/firefox-frosted-glass" ]; then
+  for ff_base in "$HOME/.config/mozilla/firefox" "$HOME/.mozilla/firefox"; do
+    [ -d "$ff_base" ] || continue
+    for ff_profile in "$ff_base"/*/; do
+      [ -f "${ff_profile}prefs.js" ] || [ -f "${ff_profile}times.json" ] || continue
+      mkdir -p "${ff_profile}chrome"
+      cp -a "$SCRIPT_DIR/extensions/firefox-frosted-glass/user.js" "${ff_profile}user.js"
+      cp -a "$SCRIPT_DIR/extensions/firefox-frosted-glass/chrome/"* "${ff_profile}chrome/"
+    done
+  done
+fi
+
 # Fix any hardcoded home paths in flag files for the new user's username
 if [ -f "$HOME/.config/chromium-flags.conf" ]; then
   sed -i "s|/home/[^/]*|$HOME|g" "$HOME/.config/chromium-flags.conf"
@@ -63,6 +76,7 @@ chmod +x "$HOME/.config/omarchy/plugins/ludde.bar/hypr-events.py" 2>/dev/null ||
 if [ -d "$HOME/.config/omarchy/hooks" ]; then
   find "$HOME/.config/omarchy/hooks" -type f -name "*.hook" -exec chmod +x {} + 2>/dev/null || true
   find "$HOME/.config/omarchy/hooks" -type f -name "*-sync" -exec chmod +x {} + 2>/dev/null || true
+  find "$HOME/.config/omarchy/hooks/theme-set.d" -type f -exec chmod +x {} + 2>/dev/null || true
 fi
 
 # 4. Clone third-party Omarchy shell plugins if missing

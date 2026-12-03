@@ -1,0 +1,102 @@
+@import url("omarchy-colors.css");
+
+/* ==========================================================================
+   Omarchy Frosted Glass & Cyber-Neon Theme for Firefox Internal Pages
+   ========================================================================== */
+
+/* Eliminate bright white flash on empty/loading tabs while preserving transparency */
+@-moz-document url("about:blank") {
+  html,
+  body {
+    background-color: rgba(var(--omarchy-bg-rgb), 0.42) !important;
+  }
+}
+
+/* Frosted Glass New Tab, Home & Private Browsing */
+@-moz-document url("about:newtab"),
+               url("about:home"),
+               url("about:privatebrowsing") {
+  :root {
+    --newtab-background-color: rgba(var(--omarchy-bg-rgb), 0.36) !important;
+    --newtab-background-color-secondary: rgba(var(--omarchy-bg-light-rgb), 0.45) !important;
+    --newtab-text-primary-color: var(--omarchy-fg) !important;
+    --newtab-text-secondary-color: var(--omarchy-fg-dim) !important;
+    --newtab-primary-action-background: var(--omarchy-accent) !important;
+    --newtab-element-hover-color: rgba(var(--omarchy-neon-mauve-rgb), 0.16) !important;
+    --newtab-element-active-color: rgba(var(--omarchy-neon-sapphire-rgb), 0.24) !important;
+  }
+
+  html,
+  body {
+    background-color: rgba(var(--omarchy-bg-rgb), 0.36) !important;
+    background-image: radial-gradient(
+      ellipse at 50% 0%,
+      rgba(var(--omarchy-neon-mauve-rgb), 0.10) 0%,
+      rgba(var(--omarchy-neon-sapphire-rgb), 0.06) 40%,
+      transparent 75%
+    ) !important;
+    color: var(--omarchy-fg) !important;
+  }
+
+  .search-wrapper .search-handoff-button,
+  .search-wrapper input {
+    background-color: rgba(var(--omarchy-bg-darker-rgb), 0.62) !important;
+    border: 1px solid rgba(var(--omarchy-neon-mauve-rgb), 0.26) !important;
+    border-radius: 14px !important;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35),
+                inset 0 1px 0 rgba(var(--omarchy-fg-rgb), 0.06) !important;
+    color: var(--omarchy-fg) !important;
+    transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease !important;
+  }
+
+  .search-wrapper .search-handoff-button:hover,
+  .search-wrapper input:focus {
+    background-color: rgba(var(--omarchy-bg-darker-rgb), 0.82) !important;
+    border-color: rgba(var(--omarchy-neon-sapphire-rgb), 0.65) !important;
+    box-shadow: 0 0 16px rgba(var(--omarchy-neon-sapphire-rgb), 0.24),
+                0 10px 32px rgba(0, 0, 0, 0.45) !important;
+  }
+
+  .top-site-outer .tile,
+  .card-outer .card {
+    background-color: rgba(var(--omarchy-bg-dark-rgb), 0.56) !important;
+    border: 1px solid rgba(var(--omarchy-fg-rgb), 0.08) !important;
+    border-radius: 12px !important;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28) !important;
+    transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+                border-color 160ms ease,
+                box-shadow 160ms ease !important;
+  }
+
+  .top-site-outer:hover .tile,
+  .card-outer:hover .card {
+    transform: translateY(-2px);
+    border-color: rgba(var(--omarchy-neon-mauve-rgb), 0.42) !important;
+    box-shadow: 0 0 14px rgba(var(--omarchy-neon-mauve-rgb), 0.18),
+                0 8px 24px rgba(0, 0, 0, 0.38) !important;
+  }
+}
+
+/* Frosted Glass Styling for about:config, about:preferences, about:addons, about:support */
+@-moz-document url-prefix("about:preferences"),
+               url-prefix("about:addons"),
+               url-prefix("about:config"),
+               url-prefix("about:support"),
+               url-prefix("about:profiles") {
+  :root {
+    --in-content-page-background: rgba(var(--omarchy-bg-rgb), 0.68) !important;
+    --in-content-page-color: var(--omarchy-fg) !important;
+    --in-content-box-background: rgba(var(--omarchy-bg-dark-rgb), 0.72) !important;
+    --in-content-box-border-color: rgba(var(--omarchy-neon-mauve-rgb), 0.20) !important;
+    --in-content-primary-button-background: var(--omarchy-accent) !important;
+    --in-content-primary-button-text-color: var(--omarchy-bg-darker) !important;
+    --in-content-accent-color: var(--omarchy-accent) !important;
+  }
+
+  html,
+  body {
+    background-color: rgba(var(--omarchy-bg-rgb), 0.68) !important;
+    color: var(--omarchy-fg) !important;
+    scrollbar-color: rgba(var(--omarchy-accent-rgb), 0.45) transparent;
+  }
+}
