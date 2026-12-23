@@ -1,0 +1,123 @@
+# Extra official Arch & Omarchy repo packages (hardware-independent)
+# Hardware-specific packages (intel-ucode, intel-media-driver, vulkan-intel,
+# kernels, bootloaders) are handled separately by install.sh.
+
+# Shell & Terminals
+zsh
+zsh-completions
+kitty
+alacritty
+starship
+eza
+bat
+fd
+ripgrep
+fzf
+zoxide
+btop
+fastfetch
+dua-cli
+tldr
+jq
+yq
+xmlstarlet
+
+# Browsers & Communication
+firefox
+chromium
+signal-desktop
+localsend
+
+# Editors & Productivity
+visual-studio-code-bin
+neovim
+obsidian
+typora
+libreoffice-fresh
+xournalpp
+papers
+pinta
+mpv
+spotify
+1password-beta
+1password-cli
+
+# Media & Recording
+obs-studio
+kdenlive
+gpu-screen-recorder
+
+# Development & Toolchains
+git
+github-cli
+mise
+uv
+rust
+clang
+llvm
+luarocks
+tree-sitter-cli
+docker
+docker-buildx
+docker-compose
+podman
+lazydocker
+lazygit
+libftdi
+python-matplotlib
+python-pandas
+python-pygments
+python-scipy
+
+# LaTeX (XeLaTeX / PDF workflow)
+texlive-fontsrecommended
+texlive-latexextra
+texlive-latexrecommended
+texlive-pictures
+texlive-xetex
+
+# AI Agents & Herdr / Owe
+herdr
+owe
+owe-lockfeed
+claude-code
+gemini-cli
+opencode
+pi-coding-agent
+playwright-cli
+
+# Omarchy Extras & Desktop Tools
+aether
+cards
+checkmate
+fantasi
+flowtunes
+folio
+gliff
+omacalc
+omasnap
+omaview
+signed
+tobi-try
+ttfx
+flatpak
+wl-clip-persist
+playerctl
+qt5-wayland
+qt6-connectivity
+qt6-tools
+udiskie
+reflector
+
+# Fonts
+ttf-cascadia-mono-nerd
+ttf-ia-writer
+ttf-jetbrains-mono-nerd
+noto-fonts
+noto-fonts-cjk
+noto-fonts-emoji
+noto-fonts-extra
+
+# Security / Networking Tools
+metasploit
+wpscan

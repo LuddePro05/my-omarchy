@@ -1,0 +1,293 @@
+colourful: true
+
+filekinds:
+  normal: {foreground: "#BAC2DE"}
+  directory: {foreground: "#89B4FA"}
+  symlink: {foreground: "#89DCEB"}
+  pipe: {foreground: "#7F849C"}
+  block_device: {foreground: "#EBA0AC"}
+  char_device: {foreground: "#EBA0AC"}
+  socket: {foreground: "#585B70"}
+  special: {foreground: "#CBA6F7"}
+  executable: {foreground: "#A6E3A1"}
+  mount_point: {foreground: "#74C7EC"}
+
+perms:
+  user_read: {foreground: "#CDD6F4"}
+  user_write: {foreground: "#F9E2AF"}
+  user_execute_file: {foreground: "#A6E3A1"}
+  user_execute_other: {foreground: "#A6E3A1"}
+  group_read: {foreground: "#BAC2DE"}
+  group_write: {foreground: "#F9E2AF"}
+  group_execute: {foreground: "#A6E3A1"}
+  other_read: {foreground: "#A6ADC8"}
+  other_write: {foreground: "#F9E2AF"}
+  other_execute: {foreground: "#A6E3A1"}
+  special_user_file: {foreground: "#CBA6F7"}
+  special_other: {foreground: "#585B70"}
+  attribute: {foreground: "#A6ADC8"}
+
+size:
+  major: {foreground: "#A6ADC8"}
+  minor: {foreground: "#89DCEB"}
+  number_byte: {foreground: "#CDD6F4"}
+  number_kilo: {foreground: "#BAC2DE"}
+  number_mega: {foreground: "#89B4FA"}
+  number_giga: {foreground: "#CBA6F7"}
+  number_huge: {foreground: "#CBA6F7"}
+  unit_byte: {foreground: "#A6ADC8"}
+  unit_kilo: {foreground: "#89B4FA"}
+  unit_mega: {foreground: "#CBA6F7"}
+  unit_giga: {foreground: "#CBA6F7"}
+  unit_huge: {foreground: "#74C7EC"}
+
+users:
+  user_you: {foreground: "#CDD6F4"}
+  user_root: {foreground: "#F38BA8"}
+  user_other: {foreground: "#CBA6F7"}
+  group_yours: {foreground: "#BAC2DE"}
+  group_other: {foreground: "#7F849C"}
+  group_root: {foreground: "#F38BA8"}
+
+links:
+  normal: {foreground: "#89DCEB"}
+  multi_link_file: {foreground: "#74C7EC"}
+
+git:
+  new: {foreground: "#A6E3A1"}
+  modified: {foreground: "#F9E2AF"}
+  deleted: {foreground: "#F38BA8"}
+  renamed: {foreground: "#94E2D5"}
+  typechange: {foreground: "#F5C2E7"}
+  ignored: {foreground: "#7F849C"}
+  conflicted: {foreground: "#FAB387"}
+
+git_repo:
+  branch_main: {foreground: "#CDD6F4"}
+  branch_other: {foreground: "#CBA6F7"}
+  git_clean: {foreground: "#A6E3A1"}
+  git_dirty: {foreground: "#F38BA8"}
+
+security_context:
+  colon: {foreground: "#7F849C"}
+  user: {foreground: "#BAC2DE"}
+  role: {foreground: "#CBA6F7"}
+  typ: {foreground: "#585B70"}
+  range: {foreground: "#CBA6F7"}
+
+file_type:
+  image: {foreground: "#F5C2E7"}
+  video: {foreground: "#F38BA8"}
+  music: {foreground: "#CBA6F7"}
+  lossless: {foreground: "#94E2D5"}
+  crypto: {foreground: "#FAB387"}
+  document: {foreground: "#EBA0AC"}
+  compressed: {foreground: "#F2CDCD"}
+  temp: {foreground: "#EBA0AC"}
+  compiled: {foreground: "#74C7EC"}
+  build: {foreground: "#FAB387"}
+  source: {foreground: "#89B4FA"}
+
+punctuation: {foreground: "#7F849C"}
+date: {foreground: "#F9E2AF"}
+inode: {foreground: "#A6ADC8"}
+blocks: {foreground: "#9399B2"}
+header: {foreground: "#CDD6F4"}
+octal: {foreground: "#94E2D5"}
+flags: {foreground: "#CBA6F7"}
+
+symlink_path: {foreground: "#89DCEB"}
+control_char: {foreground: "#74C7EC"}
+broken_symlink: {foreground: "#F38BA8"}
+broken_path_overlay: {foreground: "#585B70"}
+
+filenames:
+  # Special folders with different icons - Rainbow order:
+  # Red: Videos ()
+  Videos: {filename: {foreground: "#F38BA8"}, icon: {style: {foreground: "#F38BA8"}}}
+  videos: {filename: {foreground: "#F38BA8"}, icon: {style: {foreground: "#F38BA8"}}}
+
+  # Orange: Pictures (󰉏)
+  Pictures: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  pictures: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+
+  # Yellow: Documents (󰲂)
+  Documents: {filename: {foreground: "#F9E2AF"}, icon: {style: {foreground: "#F9E2AF"}}}
+  documents: {filename: {foreground: "#F9E2AF"}, icon: {style: {foreground: "#F9E2AF"}}}
+
+  # Green: Downloads (󰉍)
+  Downloads: {filename: {foreground: "#A6E3A1"}, icon: {style: {foreground: "#A6E3A1"}}}
+  downloads: {filename: {foreground: "#A6E3A1"}, icon: {style: {foreground: "#A6E3A1"}}}
+
+  # Purple: Music (󱍙)
+  Music: {filename: {foreground: "#CBA6F7"}, icon: {style: {foreground: "#CBA6F7"}}}
+  music: {filename: {foreground: "#CBA6F7"}, icon: {style: {foreground: "#CBA6F7"}}}
+
+  # Teal: Empty folders with open folder icon ()
+  Omasend: {filename: {foreground: "#94E2D5"}, icon: {style: {foreground: "#94E2D5"}}}
+  Projects: {filename: {foreground: "#94E2D5"}, icon: {style: {foreground: "#94E2D5"}}}
+  projects: {filename: {foreground: "#94E2D5"}, icon: {style: {foreground: "#94E2D5"}}}
+  tries: {filename: {foreground: "#94E2D5"}, icon: {style: {foreground: "#94E2D5"}}}
+
+  # Other folders with distinct icons
+  Desktop: {filename: {foreground: "#74C7EC"}, icon: {style: {foreground: "#74C7EC"}}}
+  desktop: {filename: {foreground: "#74C7EC"}, icon: {style: {foreground: "#74C7EC"}}}
+  .config: {filename: {foreground: "#CBA6F7"}, icon: {style: {foreground: "#CBA6F7"}}}
+  .git: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  node_modules: {filename: {foreground: "#A6E3A1"}, icon: {style: {foreground: "#A6E3A1"}}}
+
+  # SSH Keys & Authentication
+  id_rsa: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  id_rsa.pub: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  id_ed25519: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  id_ed25519.pub: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  id_ecdsa: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  id_ecdsa.pub: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  id_dsa: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  id_dsa.pub: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  known_hosts: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  known_hosts.old: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  authorized_keys: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+
+  # Readmes & Documentation
+  README: {filename: {foreground: "#89DCEB"}, icon: {style: {foreground: "#89DCEB"}}}
+  README.md: {filename: {foreground: "#89DCEB"}, icon: {style: {foreground: "#89DCEB"}}}
+  README.txt: {filename: {foreground: "#89DCEB"}, icon: {style: {foreground: "#89DCEB"}}}
+  README.rst: {filename: {foreground: "#89DCEB"}, icon: {style: {foreground: "#89DCEB"}}}
+  CHANGELOG: {filename: {foreground: "#89DCEB"}, icon: {style: {foreground: "#89DCEB"}}}
+  CHANGELOG.md: {filename: {foreground: "#89DCEB"}, icon: {style: {foreground: "#89DCEB"}}}
+  CONTRIBUTING: {filename: {foreground: "#89DCEB"}, icon: {style: {foreground: "#89DCEB"}}}
+  CONTRIBUTING.md: {filename: {foreground: "#89DCEB"}, icon: {style: {foreground: "#89DCEB"}}}
+  LICENSE: {filename: {foreground: "#F9E2AF"}, icon: {style: {foreground: "#F9E2AF"}}}
+  LICENSE.md: {filename: {foreground: "#F9E2AF"}, icon: {style: {foreground: "#F9E2AF"}}}
+
+  # Project & Tooling files
+  Cargo.toml: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  Cargo.lock: {filename: {foreground: "#7F849C"}, icon: {style: {foreground: "#7F849C"}}}
+  package.json: {filename: {foreground: "#74C7EC"}, icon: {style: {foreground: "#74C7EC"}}}
+  package-lock.json: {filename: {foreground: "#7F849C"}, icon: {style: {foreground: "#7F849C"}}}
+  Makefile: {filename: {foreground: "#F9E2AF"}, icon: {style: {foreground: "#F9E2AF"}}}
+  Dockerfile: {filename: {foreground: "#89DCEB"}, icon: {style: {foreground: "#89DCEB"}}}
+  docker-compose.yml: {filename: {foreground: "#89DCEB"}, icon: {style: {foreground: "#89DCEB"}}}
+  docker-compose.yaml: {filename: {foreground: "#89DCEB"}, icon: {style: {foreground: "#89DCEB"}}}
+  .gitignore: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  .zshrc: {filename: {foreground: "#A6E3A1"}, icon: {style: {foreground: "#A6E3A1"}}}
+  .bashrc: {filename: {foreground: "#A6E3A1"}, icon: {style: {foreground: "#A6E3A1"}}}
+
+extensions:
+  # Text files
+  txt: {filename: {foreground: "#B4BEFE"}, icon: {style: {foreground: "#B4BEFE"}}}
+  log: {filename: {foreground: "#B4BEFE"}, icon: {style: {foreground: "#B4BEFE"}}}
+  note: {filename: {foreground: "#B4BEFE"}, icon: {style: {foreground: "#B4BEFE"}}}
+  notes: {filename: {foreground: "#B4BEFE"}, icon: {style: {foreground: "#B4BEFE"}}}
+
+  # Readmes & Markdown & Docs
+  md: {filename: {foreground: "#89DCEB"}, icon: {style: {foreground: "#89DCEB"}}}
+  markdown: {filename: {foreground: "#89DCEB"}, icon: {style: {foreground: "#89DCEB"}}}
+  rst: {filename: {foreground: "#89DCEB"}, icon: {style: {foreground: "#89DCEB"}}}
+  pdf: {filename: {foreground: "#F38BA8"}, icon: {style: {foreground: "#F38BA8"}}}
+  doc: {filename: {foreground: "#89B4FA"}, icon: {style: {foreground: "#89B4FA"}}}
+  docx: {filename: {foreground: "#89B4FA"}, icon: {style: {foreground: "#89B4FA"}}}
+  epub: {filename: {foreground: "#F38BA8"}, icon: {style: {foreground: "#F38BA8"}}}
+
+  # SSH & Cryptography
+  pub: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  key: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  pem: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  crt: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  cer: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  p12: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  asc: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  sig: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  gpg: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+
+  # Shell scripts
+  sh: {filename: {foreground: "#A6E3A1"}, icon: {style: {foreground: "#A6E3A1"}}}
+  bash: {filename: {foreground: "#A6E3A1"}, icon: {style: {foreground: "#A6E3A1"}}}
+  zsh: {filename: {foreground: "#A6E3A1"}, icon: {style: {foreground: "#A6E3A1"}}}
+  fish: {filename: {foreground: "#A6E3A1"}, icon: {style: {foreground: "#A6E3A1"}}}
+
+  # Python
+  py: {filename: {foreground: "#F9E2AF"}, icon: {style: {foreground: "#F9E2AF"}}}
+  pyw: {filename: {foreground: "#F9E2AF"}, icon: {style: {foreground: "#F9E2AF"}}}
+  ipynb: {filename: {foreground: "#F9E2AF"}, icon: {style: {foreground: "#F9E2AF"}}}
+
+  # Rust
+  rs: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+
+  # JavaScript / TypeScript / Web
+  js: {filename: {foreground: "#F9E2AF"}, icon: {style: {foreground: "#F9E2AF"}}}
+  mjs: {filename: {foreground: "#F9E2AF"}, icon: {style: {foreground: "#F9E2AF"}}}
+  cjs: {filename: {foreground: "#F9E2AF"}, icon: {style: {foreground: "#F9E2AF"}}}
+  ts: {filename: {foreground: "#74C7EC"}, icon: {style: {foreground: "#74C7EC"}}}
+  mts: {filename: {foreground: "#74C7EC"}, icon: {style: {foreground: "#74C7EC"}}}
+  cts: {filename: {foreground: "#74C7EC"}, icon: {style: {foreground: "#74C7EC"}}}
+  jsx: {filename: {foreground: "#89DCEB"}, icon: {style: {foreground: "#89DCEB"}}}
+  tsx: {filename: {foreground: "#89DCEB"}, icon: {style: {foreground: "#89DCEB"}}}
+  vue: {filename: {foreground: "#A6E3A1"}, icon: {style: {foreground: "#A6E3A1"}}}
+  svelte: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  html: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  css: {filename: {foreground: "#89B4FA"}, icon: {style: {foreground: "#89B4FA"}}}
+  scss: {filename: {foreground: "#F5C2E7"}, icon: {style: {foreground: "#F5C2E7"}}}
+  sass: {filename: {foreground: "#F5C2E7"}, icon: {style: {foreground: "#F5C2E7"}}}
+
+  # Compiled / Systems languages
+  c: {filename: {foreground: "#89B4FA"}, icon: {style: {foreground: "#89B4FA"}}}
+  cpp: {filename: {foreground: "#89B4FA"}, icon: {style: {foreground: "#89B4FA"}}}
+  cc: {filename: {foreground: "#89B4FA"}, icon: {style: {foreground: "#89B4FA"}}}
+  cxx: {filename: {foreground: "#89B4FA"}, icon: {style: {foreground: "#89B4FA"}}}
+  h: {filename: {foreground: "#CBA6F7"}, icon: {style: {foreground: "#CBA6F7"}}}
+  hpp: {filename: {foreground: "#CBA6F7"}, icon: {style: {foreground: "#CBA6F7"}}}
+  go: {filename: {foreground: "#89DCEB"}, icon: {style: {foreground: "#89DCEB"}}}
+  java: {filename: {foreground: "#EBA0AC"}, icon: {style: {foreground: "#EBA0AC"}}}
+  kt: {filename: {foreground: "#CBA6F7"}, icon: {style: {foreground: "#CBA6F7"}}}
+  scala: {filename: {foreground: "#F38BA8"}, icon: {style: {foreground: "#F38BA8"}}}
+  lua: {filename: {foreground: "#89B4FA"}, icon: {style: {foreground: "#89B4FA"}}}
+  rb: {filename: {foreground: "#F38BA8"}, icon: {style: {foreground: "#F38BA8"}}}
+  sql: {filename: {foreground: "#F9E2AF"}, icon: {style: {foreground: "#F9E2AF"}}}
+
+  # Config & Data
+  json: {filename: {foreground: "#F9E2AF"}, icon: {style: {foreground: "#F9E2AF"}}}
+  jsonc: {filename: {foreground: "#F9E2AF"}, icon: {style: {foreground: "#F9E2AF"}}}
+  toml: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  yaml: {filename: {foreground: "#F38BA8"}, icon: {style: {foreground: "#F38BA8"}}}
+  yml: {filename: {foreground: "#F38BA8"}, icon: {style: {foreground: "#F38BA8"}}}
+  xml: {filename: {foreground: "#FAB387"}, icon: {style: {foreground: "#FAB387"}}}
+  csv: {filename: {foreground: "#A6E3A1"}, icon: {style: {foreground: "#A6E3A1"}}}
+  ini: {filename: {foreground: "#BAC2DE"}, icon: {style: {foreground: "#BAC2DE"}}}
+  conf: {filename: {foreground: "#BAC2DE"}, icon: {style: {foreground: "#BAC2DE"}}}
+  env: {filename: {foreground: "#F9E2AF"}, icon: {style: {foreground: "#F9E2AF"}}}
+
+  # Images
+  png: {filename: {foreground: "#F5C2E7"}, icon: {style: {foreground: "#F5C2E7"}}}
+  jpg: {filename: {foreground: "#F5C2E7"}, icon: {style: {foreground: "#F5C2E7"}}}
+  jpeg: {filename: {foreground: "#F5C2E7"}, icon: {style: {foreground: "#F5C2E7"}}}
+  svg: {filename: {foreground: "#F9E2AF"}, icon: {style: {foreground: "#F9E2AF"}}}
+  webp: {filename: {foreground: "#F5C2E7"}, icon: {style: {foreground: "#F5C2E7"}}}
+  gif: {filename: {foreground: "#CBA6F7"}, icon: {style: {foreground: "#CBA6F7"}}}
+  ico: {filename: {foreground: "#F5C2E7"}, icon: {style: {foreground: "#F5C2E7"}}}
+  bmp: {filename: {foreground: "#F5C2E7"}, icon: {style: {foreground: "#F5C2E7"}}}
+
+  # Videos
+  mp4: {filename: {foreground: "#F38BA8"}, icon: {style: {foreground: "#F38BA8"}}}
+  mkv: {filename: {foreground: "#F38BA8"}, icon: {style: {foreground: "#F38BA8"}}}
+  mov: {filename: {foreground: "#F38BA8"}, icon: {style: {foreground: "#F38BA8"}}}
+  avi: {filename: {foreground: "#F38BA8"}, icon: {style: {foreground: "#F38BA8"}}}
+  webm: {filename: {foreground: "#F38BA8"}, icon: {style: {foreground: "#F38BA8"}}}
+
+  # Audio
+  mp3: {filename: {foreground: "#94E2D5"}, icon: {style: {foreground: "#94E2D5"}}}
+  wav: {filename: {foreground: "#94E2D5"}, icon: {style: {foreground: "#94E2D5"}}}
+  flac: {filename: {foreground: "#94E2D5"}, icon: {style: {foreground: "#94E2D5"}}}
+  ogg: {filename: {foreground: "#94E2D5"}, icon: {style: {foreground: "#94E2D5"}}}
+  m4a: {filename: {foreground: "#94E2D5"}, icon: {style: {foreground: "#94E2D5"}}}
+
+  # Archives
+  zip: {filename: {foreground: "#F2CDCD"}, icon: {style: {foreground: "#F2CDCD"}}}
+  tar: {filename: {foreground: "#F2CDCD"}, icon: {style: {foreground: "#F2CDCD"}}}
+  gz: {filename: {foreground: "#F2CDCD"}, icon: {style: {foreground: "#F2CDCD"}}}
+  bz2: {filename: {foreground: "#F2CDCD"}, icon: {style: {foreground: "#F2CDCD"}}}
+  xz: {filename: {foreground: "#F2CDCD"}, icon: {style: {foreground: "#F2CDCD"}}}
+  "7z": {filename: {foreground: "#F2CDCD"}, icon: {style: {foreground: "#F2CDCD"}}}
+  rar: {filename: {foreground: "#F2CDCD"}, icon: {style: {foreground: "#F2CDCD"}}}
+  tgz: {filename: {foreground: "#F2CDCD"}, icon: {style: {foreground: "#F2CDCD"}}}

@@ -5,3 +5,9 @@
 __pycache__/
 .DS_Store
 config/omarchy/plugins/ludde.bar/sample-window-color
+config/omarchy/plugins/ludde.bar/hypr-events
+*.tar.zst
+*.tar.zst.gpg
+*.gpg
+private-bundle*
+omarchy-private-bundle*

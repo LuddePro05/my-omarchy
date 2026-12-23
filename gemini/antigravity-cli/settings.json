@@ -1,0 +1,14 @@
+{
+  "model": "Gemini Neon (High)",
+  "permissions": {
+    "allow": [
+      "command(grep)",
+      "command(jq)"
+    ]
+  },
+  "trustedWorkspaces": [
+    "/home/ludde/Work",
+    "/home/ludde",
+    "/home/ludde/LTH/OMD/f60-ht2026-group-10-xl/gradle/app/src/main"
+  ]
+}

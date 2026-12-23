@@ -163,14 +163,43 @@ On a fresh Omarchy Linux installation:
    ```bash
    ./install.sh
    ```
+   Useful flags:
+   - `./install.sh --yes` — non-interactive install (automatically preserves the target machine's `monitors.lua` and detects Intel vs non-Intel GPU drivers)
+   - `./install.sh --skip-packages` — sync configs only without installing Arch/AUR/Flatpak packages or VS Code extensions
+   - `./install.sh --bundle ~/omarchy-private-bundle-YYYYMMDD.tar.zst.gpg` — full one-command migration including private state
+
+### 🔐 Migrating Private & Large State (Eduroam, Herdr, Antigravity, Browsers, SSH/GPG)
+
+Because this repository is **public**, credentials, certificates, keys, and large conversation histories are never stored in Git. Instead, use the included GPG-encrypted (AES-256) bundle scripts:
+
+1. **On your existing computer:**
+   ```bash
+   cd ~/Work/my-omarchy
+   ./scripts/export-private-bundle.sh
+   ```
+   This creates `~/omarchy-private-bundle-YYYYMMDD.tar.zst.gpg` containing:
+   - NetworkManager Wi-Fi & `eduroam` profiles/credentials, `/var/lib/iwd`, and custom system CA anchors
+   - Herdr workspace/tab/pane session memory (`session.json`, snapshots, state)
+   - Antigravity CLI conversation history & brain (`~/.gemini/antigravity-cli`)
+   - Firefox & Chromium profiles (caches excluded)
+   - `~/.ssh`, `~/.gnupg`, Omasend cert/key, `AirPodsTrayApp`, and custom local binaries (`librepods`, `omasend-engine`)
+
+2. **Transfer the `.tar.zst.gpg` file** to your new computer (USB drive, Omasend/LocalSend, or `scp`).
+
+3. **Restore on the new computer** (either via `./install.sh --bundle <file>` or standalone):
+   ```bash
+   ./scripts/import-private-bundle.sh ~/omarchy-private-bundle-YYYYMMDD.tar.zst.gpg
+   ```
 
 ### What `install.sh` Does Automatically:
 1. **Backs up** existing configs to `~/.config/omarchy-backup-<timestamp>`.
-2. **Deploys** all configurations into `~/.config/` and installs the Chromium theme extension to `~/.config/chromium/extensions/catppuccin-mocha-blue`.
-3. **Adapts paths** in `chromium-flags.conf` and `brave-flags.conf` to match the target machine's `$HOME`.
-4. **Sets executable permissions** on `sample-window-color.py` and hook scripts.
-5. **Clones missing shell plugins:** `omaplug`, `omapods`, `omasend`, and `fzf-tab`.
-6. **Compiles** `starship-powerline-dir.c` into `~/.local/bin/starship-powerline-dir` using `gcc`.
-7. **Installs shell profiles** (`~/.zshrc` and `~/.bashrc`).
-8. **Applies the Catppuccin theme** and activates the custom frosted-glass-optimized rainbow background (`rainbow-oil-toned.webp`).
-9. **Reloads** Hyprland and restarts the Omarchy shell to activate all changes instantly.
+2. **Installs packages** from `packages/pacman-extra.txt`, `packages/aur-extra.txt`, `packages/flatpak.txt`, `mise` toolchains (`antigravity-cli`, `go`, `java`, `node`), and all 30 VS Code extensions from `packages/vscode-extensions.txt` (auto-detecting Intel vs non-Intel GPUs).
+3. **Handles different hardware cleanly** by offering to keep the target machine's `monitors.lua`.
+4. **Deploys** all configurations into `~/.config/`, `~/GEMINI.md`, `~/.gemini/config/`, Chromium theme extension, and Firefox frosted-glass CSS/user.js.
+5. **Adapts home paths** automatically if your username differs on the new machine.
+6. **Sets executable permissions** on helper scripts and Omarchy hooks.
+7. **Clones missing shell plugins:** `jankeesvw.herdr`, `omaplug`, `omapods`, `omasend`, and `fzf-tab`.
+8. **Compiles** native C helpers (`starship-powerline-dir`, `sample-window-color`, `hypr-events`) using `gcc`.
+9. **Installs shell profiles** (`~/.zshrc` and `~/.bashrc`) and switches the default login shell to `zsh`.
+10. **Applies Omarchy defaults:** Catppuccin theme, rainbow oil-slick wallpaper, JetBrainsMono Nerd Font, Papercraft icons, Firefox default browser, and `agy` default agent.
+11. **Reloads** Hyprland and restarts the Omarchy shell.

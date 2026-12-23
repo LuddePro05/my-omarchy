@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "icestudio": {
+      "command": "/home/ludde/.local/share/mise/installs/node/latest/bin/node",
+      "args": ["/home/ludde/Projects/icestudio-mcp/src/server.js"],
+      "env": {
+        "ICESTUDIO_HEADLESS": "true",
+        "ICESTUDIO_BOARD": "ulx3s-85f"
+      }
+    }
+  }
+}

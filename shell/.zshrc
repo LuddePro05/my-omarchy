@@ -107,3 +107,5 @@ _transient_prompt() {
   zle reset-prompt
 }
 add-zle-hook-widget zle-line-finish _transient_prompt
+
+[ -f "$HOME/.local/bin/env" ] && . "$HOME/.local/bin/env"

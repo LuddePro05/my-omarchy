@@ -2,13 +2,73 @@
 # ==============================================================================
 #  my-omarchy : One-step restoration and setup script
 #  Restores all custom Hyprland, Omarchy shell, bar plugins, animations,
-#  terminals, prompt, and Catppuccin theme customizations on a new machine.
+#  terminals, prompt, packages, VS Code extensions, mise toolchains, and
+#  Catppuccin theme customizations on a new machine.
+#
+#  Usage:
+#    ./install.sh [--yes] [--skip-packages] [--bundle <path.tar.zst.gpg>]
 # ==============================================================================
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKUP_DIR="$HOME/.config/omarchy-backup-$(date +%Y%m%d_%H%M%S)"
+
+AUTO_YES=false
+SKIP_PACKAGES=false
+BUNDLE_PATH=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -y|--yes)
+      AUTO_YES=true
+      shift
+      ;;
+    --skip-packages)
+      SKIP_PACKAGES=true
+      shift
+      ;;
+    --bundle)
+      BUNDLE_PATH="${2:-}"
+      if [[ -z "$BUNDLE_PATH" ]]; then
+        echo "❌ --bundle requires a path to an encrypted .tar.zst.gpg file" >&2
+        exit 1
+      fi
+      shift 2
+      ;;
+    -h|--help)
+      echo "Usage: $0 [--yes] [--skip-packages] [--bundle <path.tar.zst.gpg>]"
+      echo "  --yes, -y         Non-interactive mode (keeps existing monitors.lua on new hardware)"
+      echo "  --skip-packages   Skip Arch/AUR/Flatpak/mise/VS Code extension installation"
+      echo "  --bundle <file>   Also restore private state (eduroam, Herdr, Antigravity, browsers, SSH/GPG)"
+      exit 0
+      ;;
+    *)
+      echo "❌ Unknown argument: $1" >&2
+      exit 1
+      ;;
+  esac
+done
+
+prompt_yes_no() {
+  local question="$1"
+  local default="${2:-y}"
+  if [[ "$AUTO_YES" == true ]]; then
+    [[ "$default" == "y" ]]
+    return
+  fi
+  local suffix="[Y/n]"
+  [[ "$default" == "n" ]] && suffix="[y/N]"
+  local reply
+  read -r -p "$question $suffix " reply || reply=""
+  reply="${reply:-$default}"
+  [[ "$reply" =~ ^[Yy]$ ]]
+}
+
+read_pkg_list() {
+  local file="$1"
+  grep -vE '^\s*(#|$)' "$file"
+}
 
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo "  🚀 Restoring my-omarchy Customizations"
@@ -18,13 +78,7 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 echo "📦 Backing up existing configs to: $BACKUP_DIR"
 mkdir -p "$BACKUP_DIR"
 
-# Ensure Kitty terminal is installed
-if command -v omarchy-pkg-add &>/dev/null; then
-  echo "🐱 Ensuring Kitty is installed..."
-  omarchy-pkg-add kitty 2>/dev/null || sudo pacman -S --noconfirm --needed kitty 2>/dev/null || true
-fi
-
-for item in hypr omarchy herdr alacritty kitty ghostty fontconfig gtk-4.0 fastfetch walker waybar chromium-flags.conf brave-flags.conf starship.toml Code Typora nvim; do
+for item in hypr omarchy herdr alacritty kitty ghostty fontconfig gtk-4.0 fastfetch walker waybar chromium-flags.conf brave-flags.conf starship.toml Code Typora nvim git mise uwsm environment.d eza imv xournalpp mimeapps.list hyprland-mimeapps.list user-dirs.dirs autostart owe papersize xdg-terminals.list; do
   if [ -e "$HOME/.config/$item" ]; then
     cp -a "$HOME/.config/$item" "$BACKUP_DIR/"
   fi
@@ -32,11 +86,76 @@ done
 
 [ -f "$HOME/.zshrc" ] && cp -a "$HOME/.zshrc" "$BACKUP_DIR/.zshrc"
 [ -f "$HOME/.bashrc" ] && cp -a "$HOME/.bashrc" "$BACKUP_DIR/.bashrc"
+[ -f "$HOME/GEMINI.md" ] && cp -a "$HOME/GEMINI.md" "$BACKUP_DIR/GEMINI.md"
 
-# 2. Deploy ~/.config items
+# 2. Install Arch, AUR, and Flatpak packages (hardware-aware)
+if [[ "$SKIP_PACKAGES" == false ]]; then
+  if [ -f "$SCRIPT_DIR/packages/pacman-extra.txt" ] && prompt_yes_no "📦 Install extra Arch & Omarchy packages from packages/pacman-extra.txt?" "y"; then
+    mapfile -t PACMAN_PKGS < <(read_pkg_list "$SCRIPT_DIR/packages/pacman-extra.txt")
+    # Filter to packages available in configured sync repos so a missing repo pkg doesn't abort all
+    AVAILABLE_PKGS=()
+    MISSING_PKGS=()
+    for pkg in "${PACMAN_PKGS[@]}"; do
+      if pacman -Si "$pkg" &>/dev/null; then
+        AVAILABLE_PKGS+=("$pkg")
+      else
+        MISSING_PKGS+=("$pkg")
+      fi
+    done
+    if [[ ${#AVAILABLE_PKGS[@]} -gt 0 ]]; then
+      echo "  - Installing ${#AVAILABLE_PKGS[@]} repo packages..."
+      sudo pacman -S --needed --noconfirm "${AVAILABLE_PKGS[@]}" || true
+    fi
+    if [[ ${#MISSING_PKGS[@]} -gt 0 ]]; then
+      echo "  ⚠️  Skipped unavailable repo packages: ${MISSING_PKGS[*]}"
+    fi
+
+    # Hardware-specific GPU drivers: only offer Intel media/Vulkan on Intel GPUs
+    if command -v lspci &>/dev/null && lspci | grep -qiE 'VGA.*Intel|Display.*Intel|3D.*Intel'; then
+      echo "  - Intel GPU detected; ensuring intel-media-driver and vulkan-intel..."
+      sudo pacman -S --needed --noconfirm intel-media-driver vulkan-intel 2>/dev/null || true
+    else
+      echo "  - Non-Intel GPU detected; skipping intel-media-driver / vulkan-intel."
+    fi
+  fi
+
+  if [ -f "$SCRIPT_DIR/packages/aur-extra.txt" ] && command -v yay &>/dev/null && prompt_yes_no "📦 Install AUR packages from packages/aur-extra.txt?" "y"; then
+    mapfile -t AUR_PKGS < <(read_pkg_list "$SCRIPT_DIR/packages/aur-extra.txt")
+    if [[ ${#AUR_PKGS[@]} -gt 0 ]]; then
+      yay -S --needed --noconfirm "${AUR_PKGS[@]}" || true
+    fi
+  fi
+
+  if [ -f "$SCRIPT_DIR/packages/flatpak.txt" ] && command -v flatpak &>/dev/null && prompt_yes_no "📦 Install Flatpak apps from packages/flatpak.txt?" "y"; then
+    flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null || true
+    while IFS= read -r app_id; do
+      [[ -z "$app_id" || "$app_id" =~ ^# ]] && continue
+      flatpak install -y --noninteractive flathub "$app_id" 2>/dev/null || flatpak install -y --user --noninteractive flathub "$app_id" || true
+    done < "$SCRIPT_DIR/packages/flatpak.txt"
+  fi
+else
+  echo "⏭️  Skipping package installation (--skip-packages)."
+fi
+
+# 3. Hardware-aware monitors.lua decision
+PRESERVE_MONITORS=false
+if [ -f "$HOME/.config/hypr/monitors.lua" ]; then
+  if [[ "$AUTO_YES" == true ]]; then
+    echo "🖥️  Preserving this machine's existing ~/.config/hypr/monitors.lua (--yes mode)."
+    PRESERVE_MONITORS=true
+  elif prompt_yes_no "🖥️  Keep this machine's existing ~/.config/hypr/monitors.lua (recommended on different hardware)?" "y"; then
+    PRESERVE_MONITORS=true
+  fi
+fi
+
+# 4. Deploy ~/.config items
 echo "📁 Deploying configurations into ~/.config..."
 mkdir -p "$HOME/.config"
 cp -a "$SCRIPT_DIR/config/"* "$HOME/.config/"
+
+if [[ "$PRESERVE_MONITORS" == true && -f "$BACKUP_DIR/hypr/monitors.lua" ]]; then
+  cp -a "$BACKUP_DIR/hypr/monitors.lua" "$HOME/.config/hypr/monitors.lua"
+fi
 
 # Ensure Chromium custom Catppuccin theme extension is installed
 mkdir -p "$HOME/.config/chromium/extensions"
@@ -55,20 +174,38 @@ if [ -d "$SCRIPT_DIR/extensions/firefox-frosted-glass" ]; then
   done
 fi
 
-# Fix any hardcoded home paths in flag files for the new user's username
-if [ -f "$HOME/.config/chromium-flags.conf" ]; then
-  sed -i "s|/home/[^/]*|$HOME|g" "$HOME/.config/chromium-flags.conf"
-fi
-if [ -f "$HOME/.config/brave-flags.conf" ]; then
-  sed -i "s|/home/[^/]*|$HOME|g" "$HOME/.config/brave-flags.conf"
-fi
-if [ -f "$HOME/.config/gtk-4.0/gtk.css" ]; then
-  sed -i "s|/home/[^/]*|$HOME|g" "$HOME/.config/gtk-4.0/gtk.css"
+# Deploy Antigravity / Gemini non-secret configs and ~/GEMINI.md
+if [ -f "$SCRIPT_DIR/AGENTS.md" ]; then
+  sed "s|in this repository (\`git@github.com:LuddePro05/my-omarchy.git\`, branch \`main\`)|at \`$HOME/Work/my-omarchy\` (\`git@github.com:LuddePro05/my-omarchy.git\`, branch \`main\`)|g; s|review this repository|review \`$HOME/Work/my-omarchy\`|g; s|mirror those changes here|mirror those changes into \`$HOME/Work/my-omarchy/\`|g" \
+    "$SCRIPT_DIR/AGENTS.md" > "$HOME/GEMINI.md"
 fi
 
-# 3. Ensure executable permissions on scripts & hooks
+if [ -d "$SCRIPT_DIR/gemini" ]; then
+  mkdir -p "$HOME/.gemini/config/hooks" "$HOME/.gemini/antigravity-cli"
+  [ -f "$SCRIPT_DIR/gemini/config/hooks.json" ] && cp -a "$SCRIPT_DIR/gemini/config/hooks.json" "$HOME/.gemini/config/hooks.json"
+  [ -f "$SCRIPT_DIR/gemini/config/hooks/herdr-agent-state.sh" ] && cp -a "$SCRIPT_DIR/gemini/config/hooks/herdr-agent-state.sh" "$HOME/.gemini/config/hooks/herdr-agent-state.sh"
+  [ -f "$SCRIPT_DIR/gemini/config/mcp_config.json" ] && cp -a "$SCRIPT_DIR/gemini/config/mcp_config.json" "$HOME/.gemini/config/mcp_config.json"
+  [ -f "$SCRIPT_DIR/gemini/antigravity-cli/settings.json" ] && cp -a "$SCRIPT_DIR/gemini/antigravity-cli/settings.json" "$HOME/.gemini/antigravity-cli/settings.json"
+fi
+
+# Fix any hardcoded home paths for the new user's username
+for path_file in \
+  "$HOME/.config/chromium-flags.conf" \
+  "$HOME/.config/brave-flags.conf" \
+  "$HOME/.config/gtk-4.0/gtk.css" \
+  "$HOME/.config/herdr/config.toml" \
+  "$HOME/.gemini/config/hooks.json" \
+  "$HOME/.gemini/config/mcp_config.json" \
+  "$HOME/.gemini/antigravity-cli/settings.json"; do
+  if [ -f "$path_file" ]; then
+    sed -i "s|/home/[^/\"',[:space:]]*|$HOME|g" "$path_file"
+  fi
+done
+
+# 5. Ensure executable permissions on scripts & hooks
 echo "🔧 Setting executable permissions on scripts and hooks..."
 chmod +x "$HOME/.config/herdr/shell" 2>/dev/null || true
+chmod +x "$HOME/.gemini/config/hooks/herdr-agent-state.sh" 2>/dev/null || true
 chmod +x "$HOME/.config/omarchy/plugins/ludde.bar/sample-window-color" 2>/dev/null || true
 chmod +x "$HOME/.config/omarchy/plugins/ludde.bar/sample-window-color.py" 2>/dev/null || true
 chmod +x "$HOME/.config/omarchy/plugins/ludde.bar/hypr-events" 2>/dev/null || true
@@ -79,7 +216,7 @@ if [ -d "$HOME/.config/omarchy/hooks" ]; then
   find "$HOME/.config/omarchy/hooks/theme-set.d" -type f -exec chmod +x {} + 2>/dev/null || true
 fi
 
-# 4. Clone third-party Omarchy shell plugins if missing
+# 6. Clone third-party Omarchy shell plugins if missing
 echo "🔌 Ensuring shell plugins are present..."
 mkdir -p "$HOME/.config/omarchy/plugins"
 
@@ -103,14 +240,14 @@ if [ ! -d "$HOME/.config/omarchy/plugins/nosignal.omasend" ]; then
   git clone https://github.com/28allday/omasend-quattro.git "$HOME/.config/omarchy/plugins/nosignal.omasend"
 fi
 
-# 5. Clone zsh fzf-tab plugin if missing
+# 7. Clone zsh fzf-tab plugin if missing
 if [ ! -d "$HOME/.zsh/fzf-tab" ]; then
   echo "  - Cloning zsh fzf-tab plugin..."
   mkdir -p "$HOME/.zsh"
   git clone https://github.com/Aloxaf/fzf-tab "$HOME/.zsh/fzf-tab"
 fi
 
-# 6. Build starship-powerline-dir helper and sample-window-color if gcc is available
+# 8. Build native C helpers if gcc is available
 if command -v gcc &>/dev/null; then
   if [ -f "$HOME/.config/starship-powerline-dir.c" ]; then
     echo "⚙️  Compiling starship-powerline-dir binary..."
@@ -132,13 +269,29 @@ else
   echo "⚠️  gcc not found; install gcc to compile native helpers."
 fi
 
-# 7. VS Code cursor trail setup
+# 9. VS Code extensions & cursor trail setup
+if [[ "$SKIP_PACKAGES" == false ]] && command -v code &>/dev/null && [ -f "$SCRIPT_DIR/packages/vscode-extensions.txt" ]; then
+  if prompt_yes_no "🧩 Install VS Code extensions from packages/vscode-extensions.txt?" "y"; then
+    echo "🧩 Installing VS Code extensions..."
+    while IFS= read -r ext; do
+      [[ -z "$ext" || "$ext" =~ ^# ]] && continue
+      code --install-extension "$ext" --force >/dev/null 2>&1 || echo "  ⚠️  Failed to install $ext"
+    done < "$SCRIPT_DIR/packages/vscode-extensions.txt"
+  fi
+fi
+
 if [ -d "/usr/share/code" ]; then
   echo "✨ Deploying VS Code cursor trail..."
   python3 "$SCRIPT_DIR/config/Code/install-cursor-trail.py" || true
 fi
 
-# 8. Obsidian Codeblock Customizer deployment
+# 10. Install mise toolchains (antigravity-cli, go, java, node)
+if [[ "$SKIP_PACKAGES" == false ]] && command -v mise &>/dev/null; then
+  echo "🛠️  Installing mise toolchains from ~/.config/mise/config.toml..."
+  mise install || true
+fi
+
+# 11. Obsidian Codeblock Customizer deployment
 if [ -f "$HOME/.config/obsidian/obsidian.json" ]; then
   echo "📝 Ensuring Obsidian Codeblock Customizer is deployed across vaults..."
   python3 -c '
@@ -176,20 +329,28 @@ except Exception as e:
 ' || true
 fi
 
-# 9. Omarchy shell shadow patch
+# 12. Omarchy shell shadow patch
 OMARCHY_DIR="${OMARCHY_PATH:-$HOME/.local/share/omarchy}"
 if [ -d "$OMARCHY_DIR/.git" ] && [ -f "$SCRIPT_DIR/patches/omarchy-shell-shadow.patch" ]; then
   echo "✨ Applying Omarchy shell popup drop shadows..."
   git -C "$OMARCHY_DIR" apply "$SCRIPT_DIR/patches/omarchy-shell-shadow.patch" 2>/dev/null || true
 fi
 
-# 10. Shell rc files
+# 13. Shell rc files & default login shell (zsh)
 echo "🐚 Deploying shell profiles (.zshrc, .bashrc)..."
 cp -a "$SCRIPT_DIR/shell/.zshrc" "$HOME/.zshrc"
 cp -a "$SCRIPT_DIR/shell/.bashrc" "$HOME/.bashrc"
 
-# 11. Set Catppuccin theme and custom background
-echo "🎨 Applying Catppuccin theme and custom rainbow background..."
+if command -v zsh &>/dev/null; then
+  ZSH_PATH="$(command -v zsh)"
+  CURRENT_SHELL="$(getent passwd "$USER" | cut -d: -f7)"
+  if [[ "$CURRENT_SHELL" != "$ZSH_PATH" ]] && prompt_yes_no "🐚 Set default login shell to $ZSH_PATH?" "y"; then
+    chsh -s "$ZSH_PATH" || true
+  fi
+fi
+
+# 14. Set Catppuccin theme, background, fonts, icons, and default apps
+echo "🎨 Applying Omarchy theme, font, icons, and defaults..."
 if command -v omarchy &>/dev/null; then
   omarchy theme set catppuccin || true
   if [ -f "$HOME/.config/omarchy/backgrounds/catppuccin/rainbow-oil-toned.webp" ]; then
@@ -199,16 +360,28 @@ if command -v omarchy &>/dev/null; then
   if command -v omarchy-theme-bg-cache &>/dev/null; then
     omarchy theme bg cache 2>/dev/null || true
   fi
+  omarchy font set "JetBrainsMono Nerd Font" 2>/dev/null || true
+  omarchy icons set Papercraft 2>/dev/null || true
+  if command -v firefox &>/dev/null; then
+    omarchy default browser firefox 2>/dev/null || true
+  fi
+  omarchy default agent agy 2>/dev/null || true
 fi
 
-# 12. Ensure Herdr integration and agent setup
+# 15. Ensure Herdr integration and agent setup
 if command -v herdr &>/dev/null; then
   echo "🤖 Ensuring Herdr Antigravity CLI integration..."
   herdr integration install antigravity-cli 2>/dev/null || true
   herdr server reload-config 2>/dev/null || true
 fi
 
-# 13. Reload Hyprland and Omarchy Shell
+# 16. Optional private migration bundle restore (eduroam, Herdr memory, Antigravity, browsers, SSH/GPG)
+if [[ -n "$BUNDLE_PATH" ]]; then
+  echo "🔐 Restoring private migration bundle: $BUNDLE_PATH"
+  "$SCRIPT_DIR/scripts/import-private-bundle.sh" "$BUNDLE_PATH"
+fi
+
+# 17. Reload Hyprland and Omarchy Shell
 echo "🔄 Reloading Hyprland and restarting Omarchy Shell..."
 if command -v hyprctl &>/dev/null; then
   hyprctl reload || true
@@ -221,6 +394,11 @@ fi
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo "  ✅ Restoration complete!"
-echo "  All your custom settings, adaptive bar, animations,"
+echo "  All your custom settings, packages, adaptive bar, animations,"
 echo "  and glass opacities are now active."
+if [[ -z "$BUNDLE_PATH" ]]; then
+  echo "  💡 To also restore private state (eduroam, Herdr/Antigravity memory,"
+  echo "     browser profiles, SSH/GPG), run:"
+  echo "     ./scripts/import-private-bundle.sh <omarchy-private-bundle.tar.zst.gpg>"
+fi
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
