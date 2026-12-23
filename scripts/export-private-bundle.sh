@@ -14,11 +14,49 @@
 #
 #  Usage:
 #    ./scripts/export-private-bundle.sh [output-file.tar.zst.gpg]
+#    ./scripts/export-private-bundle.sh --push-github [owner/repo]
+#
+#  When --push-github is passed, the encrypted bundle is uploaded to the
+#  "latest" GitHub Release of a PRIVATE repository (default:
+#  LuddePro05/my-omarchy-vault). The script refuses to upload to a public repo.
 # ==============================================================================
 
 set -euo pipefail
 
-OUT_FILE="${1:-$HOME/omarchy-private-bundle-$(date +%Y%m%d).tar.zst.gpg}"
+DEFAULT_VAULT_REPO="LuddePro05/my-omarchy-vault"
+PUSH_GITHUB=false
+VAULT_REPO="$DEFAULT_VAULT_REPO"
+OUT_FILE=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --push-github)
+      PUSH_GITHUB=true
+      if [[ $# -ge 2 && "$2" != -* ]]; then
+        VAULT_REPO="$2"
+        shift 2
+      else
+        shift
+      fi
+      ;;
+    -o|--output)
+      OUT_FILE="${2:-}"
+      shift 2
+      ;;
+    -h|--help)
+      echo "Usage: $0 [--push-github [owner/repo]] [-o output.tar.zst.gpg]"
+      echo "  --push-github [repo]  Upload encrypted bundle to a PRIVATE GitHub Release"
+      echo "                        (default repo: $DEFAULT_VAULT_REPO)"
+      exit 0
+      ;;
+    *)
+      OUT_FILE="$1"
+      shift
+      ;;
+  esac
+done
+
+OUT_FILE="${OUT_FILE:-$HOME/omarchy-private-bundle-$(date +%Y%m%d).tar.zst.gpg}"
 STAGING="$(mktemp -d --tmpdir omarchy-bundle-stage.XXXXXX)"
 chmod 0700 "$STAGING"
 
@@ -33,6 +71,17 @@ for cmd in tar zstd gpg; do
     exit 1
   fi
 done
+
+if [[ "$PUSH_GITHUB" == true ]]; then
+  if ! command -v gh &>/dev/null; then
+    echo "❌ GitHub CLI (gh) is required for --push-github" >&2
+    exit 1
+  fi
+  if ! gh auth status &>/dev/null; then
+    echo "❌ Not logged in to gh. Run 'gh auth login' first." >&2
+    exit 1
+  fi
+fi
 
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo "  🔐 Building Encrypted Omarchy Private Migration Bundle"
@@ -192,6 +241,7 @@ echo ""
 echo "🗜️  Compressing ($STAGING_SIZE uncompressed) and encrypting with GPG AES-256..."
 echo "    Output: $OUT_FILE"
 
+rm -f "$OUT_FILE"
 GPG_ARGS=(--symmetric --cipher-algo AES256 --s2k-mode 3 --s2k-digest-algo SHA512 --s2k-count 65011712 --output "$OUT_FILE")
 if [[ -n "${BUNDLE_PASSPHRASE:-}" ]]; then
   GPG_ARGS=(--batch --yes --passphrase-fd 3 "${GPG_ARGS[@]}")
@@ -202,9 +252,69 @@ fi
 
 chmod 0600 "$OUT_FILE"
 FINAL_SIZE="$(du -sh "$OUT_FILE" | cut -f1)"
-echo ""
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo "  ✅ Encrypted bundle created: $OUT_FILE ($FINAL_SIZE)"
-echo "  Transfer via USB / Omasend / LocalSend / scp to your new PC."
-echo "  NEVER commit this file to a public GitHub repo!"
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+FINAL_BYTES="$(stat -c %s "$OUT_FILE")"
+echo "  ✓ Encrypted bundle ready: $OUT_FILE ($FINAL_SIZE)"
+
+# 7. Optional upload to PRIVATE GitHub Release vault
+if [[ "$PUSH_GITHUB" == true ]]; then
+  echo ""
+  echo "☁️  Uploading encrypted bundle to PRIVATE GitHub vault: $VAULT_REPO"
+
+  if ! gh repo view "$VAULT_REPO" &>/dev/null; then
+    echo "  - Creating private repository $VAULT_REPO..."
+    gh repo create "$VAULT_REPO" --private --description "Private encrypted migration vault for my-omarchy" --add-readme
+  fi
+
+  IS_PRIVATE="$(gh repo view "$VAULT_REPO" --json isPrivate -q .isPrivate)"
+  if [[ "$IS_PRIVATE" != "true" ]]; then
+    echo "❌ SAFETY ABORT: $VAULT_REPO is NOT private! Refusing to upload private bundle." >&2
+    exit 1
+  fi
+
+  UPLOAD_DIR="$STAGING/upload"
+  mkdir -p "$UPLOAD_DIR"
+  UPLOAD_FILES=()
+
+  # GitHub Release single-asset limit is 2 GiB; split at 1800 MiB if larger
+  MAX_SINGLE_BYTES=$((1800 * 1024 * 1024))
+  if (( FINAL_BYTES > MAX_SINGLE_BYTES )); then
+    echo "  - Bundle exceeds 1.8 GiB; splitting into chunks for GitHub Releases..."
+    split -b 1800M -d -a 2 "$OUT_FILE" "$UPLOAD_DIR/omarchy-private-bundle.tar.zst.gpg.part-"
+    for part in "$UPLOAD_DIR"/omarchy-private-bundle.tar.zst.gpg.part-*; do
+      UPLOAD_FILES+=("$part")
+    done
+  else
+    cp "$OUT_FILE" "$UPLOAD_DIR/omarchy-private-bundle.tar.zst.gpg"
+    UPLOAD_FILES+=("$UPLOAD_DIR/omarchy-private-bundle.tar.zst.gpg")
+  fi
+
+  (cd "$UPLOAD_DIR" && sha256sum omarchy-private-bundle.tar.zst.gpg* > SHA256SUMS)
+  UPLOAD_FILES+=("$UPLOAD_DIR/SHA256SUMS")
+
+  # Replace rolling 'latest' release cleanly so stale chunks never linger
+  gh release delete latest --repo "$VAULT_REPO" --cleanup-tag --yes 2>/dev/null || true
+  gh release create latest "${UPLOAD_FILES[@]}" \
+    --repo "$VAULT_REPO" \
+    --title "Omarchy Private Bundle ($(date +%Y-%m-%d))" \
+    --notes "Encrypted GPG AES-256 migration snapshot from $(hostname) on $(date -Iseconds)."
+
+  echo ""
+  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+  echo "  ✅ Encrypted bundle uploaded to PRIVATE GitHub vault!"
+  echo "  Repo:    https://github.com/$VAULT_REPO (private)"
+  echo "  Local:   $OUT_FILE ($FINAL_SIZE)"
+  echo ""
+  echo "  On your other computer, just run:"
+  echo "    git clone https://github.com/LuddePro05/my-omarchy.git ~/Work/my-omarchy"
+  echo "    cd ~/Work/my-omarchy"
+  echo "    ./install.sh --from-github"
+  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+else
+  echo ""
+  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+  echo "  ✅ Encrypted bundle created: $OUT_FILE ($FINAL_SIZE)"
+  echo "  Transfer via USB / Omasend / LocalSend / scp to your new PC,"
+  echo "  or re-run with --push-github to upload to your private GitHub vault."
+  echo "  NEVER commit this file to a public GitHub repo!"
+  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+fi

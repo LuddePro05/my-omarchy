@@ -6,7 +6,7 @@
 #  Catppuccin theme customizations on a new machine.
 #
 #  Usage:
-#    ./install.sh [--yes] [--skip-packages] [--bundle <path.tar.zst.gpg>]
+#    ./install.sh [--yes] [--skip-packages] [--from-github [repo] | --bundle <path.tar.zst.gpg>]
 # ==============================================================================
 
 set -euo pipefail
@@ -17,6 +17,8 @@ BACKUP_DIR="$HOME/.config/omarchy-backup-$(date +%Y%m%d_%H%M%S)"
 AUTO_YES=false
 SKIP_PACKAGES=false
 BUNDLE_PATH=""
+FROM_GITHUB=false
+VAULT_REPO="LuddePro05/my-omarchy-vault"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -28,6 +30,15 @@ while [[ $# -gt 0 ]]; do
       SKIP_PACKAGES=true
       shift
       ;;
+    --from-github)
+      FROM_GITHUB=true
+      if [[ $# -ge 2 && "$2" != -* ]]; then
+        VAULT_REPO="$2"
+        shift 2
+      else
+        shift
+      fi
+      ;;
     --bundle)
       BUNDLE_PATH="${2:-}"
       if [[ -z "$BUNDLE_PATH" ]]; then
@@ -37,10 +48,12 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     -h|--help)
-      echo "Usage: $0 [--yes] [--skip-packages] [--bundle <path.tar.zst.gpg>]"
-      echo "  --yes, -y         Non-interactive mode (keeps existing monitors.lua on new hardware)"
-      echo "  --skip-packages   Skip Arch/AUR/Flatpak/mise/VS Code extension installation"
-      echo "  --bundle <file>   Also restore private state (eduroam, Herdr, Antigravity, browsers, SSH/GPG)"
+      echo "Usage: $0 [--yes] [--skip-packages] [--from-github [repo] | --bundle <file>]"
+      echo "  --yes, -y             Non-interactive mode (keeps existing monitors.lua on new hardware)"
+      echo "  --skip-packages       Skip Arch/AUR/Flatpak/mise/VS Code extension installation"
+      echo "  --from-github [repo]  Download & restore encrypted private state from private GitHub Release"
+      echo "                        (default: LuddePro05/my-omarchy-vault)"
+      echo "  --bundle <file>       Restore private state from a local .tar.zst.gpg file"
       exit 0
       ;;
     *)
@@ -376,7 +389,10 @@ if command -v herdr &>/dev/null; then
 fi
 
 # 16. Optional private migration bundle restore (eduroam, Herdr memory, Antigravity, browsers, SSH/GPG)
-if [[ -n "$BUNDLE_PATH" ]]; then
+if [[ "$FROM_GITHUB" == true ]]; then
+  echo "☁️  Downloading and restoring private migration bundle from GitHub ($VAULT_REPO)..."
+  "$SCRIPT_DIR/scripts/import-private-bundle.sh" --from-github "$VAULT_REPO"
+elif [[ -n "$BUNDLE_PATH" ]]; then
   echo "🔐 Restoring private migration bundle: $BUNDLE_PATH"
   "$SCRIPT_DIR/scripts/import-private-bundle.sh" "$BUNDLE_PATH"
 fi
@@ -396,9 +412,9 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 echo "  ✅ Restoration complete!"
 echo "  All your custom settings, packages, adaptive bar, animations,"
 echo "  and glass opacities are now active."
-if [[ -z "$BUNDLE_PATH" ]]; then
+if [[ "$FROM_GITHUB" == false && -z "$BUNDLE_PATH" ]]; then
   echo "  💡 To also restore private state (eduroam, Herdr/Antigravity memory,"
   echo "     browser profiles, SSH/GPG), run:"
-  echo "     ./scripts/import-private-bundle.sh <omarchy-private-bundle.tar.zst.gpg>"
+  echo "     ./scripts/import-private-bundle.sh --from-github"
 fi
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"

@@ -161,34 +161,35 @@ On a fresh Omarchy Linux installation:
 
 2. **Run the restoration script:**
    ```bash
-   ./install.sh
+   ./install.sh --from-github
    ```
    Useful flags:
-   - `./install.sh --yes` — non-interactive install (automatically preserves the target machine's `monitors.lua` and detects Intel vs non-Intel GPU drivers)
+   - `./install.sh --from-github` — full one-command migration: installs packages/configs AND downloads/decrypts your private bundle from the private `LuddePro05/my-omarchy-vault` GitHub Release
+   - `./install.sh --yes --from-github` — hands-off install (automatically preserves the target machine's `monitors.lua` and detects Intel vs non-Intel GPU drivers)
    - `./install.sh --skip-packages` — sync configs only without installing Arch/AUR/Flatpak packages or VS Code extensions
-   - `./install.sh --bundle ~/omarchy-private-bundle-YYYYMMDD.tar.zst.gpg` — full one-command migration including private state
+   - `./install.sh --bundle ~/omarchy-private-bundle-YYYYMMDD.tar.zst.gpg` — restore private state from a local file instead of GitHub
 
 ### 🔐 Migrating Private & Large State (Eduroam, Herdr, Antigravity, Browsers, SSH/GPG)
 
-Because this repository is **public**, credentials, certificates, keys, and large conversation histories are never stored in Git. Instead, use the included GPG-encrypted (AES-256) bundle scripts:
+Because this repository is **public**, credentials, certificates, keys, and large conversation histories are never stored here. Instead, they are GPG AES-256 encrypted and uploaded to a **private** GitHub Release vault (`LuddePro05/my-omarchy-vault`, automatically verified private before upload):
 
 1. **On your existing computer:**
    ```bash
    cd ~/Work/my-omarchy
-   ./scripts/export-private-bundle.sh
+   ./scripts/export-private-bundle.sh --push-github
    ```
-   This creates `~/omarchy-private-bundle-YYYYMMDD.tar.zst.gpg` containing:
+   This encrypts and uploads a rolling `latest` release containing:
    - NetworkManager Wi-Fi & `eduroam` profiles/credentials, `/var/lib/iwd`, and custom system CA anchors
    - Herdr workspace/tab/pane session memory (`session.json`, snapshots, state)
    - Antigravity CLI conversation history & brain (`~/.gemini/antigravity-cli`)
    - Firefox & Chromium profiles (caches excluded)
    - `~/.ssh`, `~/.gnupg`, Omasend cert/key, `AirPodsTrayApp`, and custom local binaries (`librepods`, `omasend-engine`)
 
-2. **Transfer the `.tar.zst.gpg` file** to your new computer (USB drive, Omasend/LocalSend, or `scp`).
-
-3. **Restore on the new computer** (either via `./install.sh --bundle <file>` or standalone):
+2. **On the new computer:**
    ```bash
-   ./scripts/import-private-bundle.sh ~/omarchy-private-bundle-YYYYMMDD.tar.zst.gpg
+   git clone https://github.com/LuddePro05/my-omarchy.git ~/Work/my-omarchy
+   cd ~/Work/my-omarchy
+   ./install.sh --from-github
    ```
 
 ### What `install.sh` Does Automatically:

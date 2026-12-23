@@ -11,15 +11,39 @@
 #
 #  Usage:
 #    ./scripts/import-private-bundle.sh <omarchy-private-bundle.tar.zst.gpg>
+#    ./scripts/import-private-bundle.sh --from-github [owner/repo]
 # ==============================================================================
 
 set -euo pipefail
 
-BUNDLE_FILE="${1:-}"
-if [[ -z "$BUNDLE_FILE" || ! -f "$BUNDLE_FILE" ]]; then
-  echo "Usage: $0 <path-to-omarchy-private-bundle.tar.zst.gpg>" >&2
-  exit 1
-fi
+DEFAULT_VAULT_REPO="LuddePro05/my-omarchy-vault"
+FROM_GITHUB=false
+VAULT_REPO="$DEFAULT_VAULT_REPO"
+BUNDLE_FILE=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --from-github)
+      FROM_GITHUB=true
+      if [[ $# -ge 2 && "$2" != -* ]]; then
+        VAULT_REPO="$2"
+        shift 2
+      else
+        shift
+      fi
+      ;;
+    -h|--help)
+      echo "Usage: $0 <path.tar.zst.gpg> | --from-github [owner/repo]"
+      echo "  --from-github [repo]  Download encrypted bundle from private GitHub Release"
+      echo "                        (default repo: $DEFAULT_VAULT_REPO)"
+      exit 0
+      ;;
+    *)
+      BUNDLE_FILE="$1"
+      shift
+      ;;
+  esac
+done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -38,6 +62,41 @@ for cmd in tar zstd gpg; do
   fi
 done
 
+if [[ "$FROM_GITHUB" == true ]]; then
+  if ! command -v gh &>/dev/null; then
+    echo "📦 Installing GitHub CLI (github-cli)..."
+    sudo pacman -S --needed --noconfirm github-cli
+  fi
+  if ! gh auth status &>/dev/null; then
+    echo "🔐 Please log in to GitHub CLI to access your private vault ($VAULT_REPO):"
+    gh auth login
+  fi
+
+  DL_DIR="$STAGING/download"
+  mkdir -p "$DL_DIR"
+  echo "☁️  Downloading encrypted bundle from GitHub Release ($VAULT_REPO @ latest)..."
+  gh release download latest --repo "$VAULT_REPO" --dir "$DL_DIR"
+
+  if [ -f "$DL_DIR/SHA256SUMS" ]; then
+    echo "🔍 Verifying SHA256 checksums..."
+    (cd "$DL_DIR" && sha256sum -c SHA256SUMS)
+  fi
+
+  if [ -f "$DL_DIR/omarchy-private-bundle.tar.zst.gpg" ]; then
+    BUNDLE_FILE="$DL_DIR/omarchy-private-bundle.tar.zst.gpg"
+  elif compgen -G "$DL_DIR/omarchy-private-bundle.tar.zst.gpg.part-*" >/dev/null; then
+    echo "🧩 Reassembling split bundle parts..."
+    cat "$DL_DIR"/omarchy-private-bundle.tar.zst.gpg.part-* > "$DL_DIR/omarchy-private-bundle.tar.zst.gpg"
+    BUNDLE_FILE="$DL_DIR/omarchy-private-bundle.tar.zst.gpg"
+  else
+    echo "❌ No encrypted bundle asset found in $VAULT_REPO release 'latest'." >&2
+    exit 1
+  fi
+elif [[ -z "$BUNDLE_FILE" || ! -f "$BUNDLE_FILE" ]]; then
+  echo "Usage: $0 <path-to-omarchy-private-bundle.tar.zst.gpg> | --from-github [owner/repo]" >&2
+  exit 1
+fi
+
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo "  🔓 Decrypting & Restoring Omarchy Private Bundle"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
@@ -47,60 +106,63 @@ if pgrep -x firefox >/dev/null 2>&1 || pgrep -x chromium >/dev/null 2>&1; then
   echo "    Close browsers before restoring profiles for best results."
 fi
 
+EXTRACT_DIR="$STAGING/extracted"
+mkdir -p "$EXTRACT_DIR"
+
 GPG_ARGS=(--decrypt "$BUNDLE_FILE")
 if [[ -n "${BUNDLE_PASSPHRASE:-}" ]]; then
   GPG_ARGS=(--batch --yes --passphrase-fd 3 "${GPG_ARGS[@]}")
-  gpg "${GPG_ARGS[@]}" 3<<<"$BUNDLE_PASSPHRASE" | zstd -d | tar -C "$STAGING" -xf -
+  gpg "${GPG_ARGS[@]}" 3<<<"$BUNDLE_PASSPHRASE" | zstd -d | tar -C "$EXTRACT_DIR" -xf -
 else
-  gpg "${GPG_ARGS[@]}" | zstd -d | tar -C "$STAGING" -xf -
+  gpg "${GPG_ARGS[@]}" | zstd -d | tar -C "$EXTRACT_DIR" -xf -
 fi
 
 SRC_HOME="$HOME"
-if [ -f "$STAGING/manifest.env" ]; then
+if [ -f "$EXTRACT_DIR/manifest.env" ]; then
   # shellcheck disable=SC1091
-  source "$STAGING/manifest.env"
+  source "$EXTRACT_DIR/manifest.env"
   echo "📋 Bundle from ${SRC_USER:-unknown}@${SRC_HOST:-unknown} (${CREATED_AT:-unknown})"
 fi
 
 # 1. Restore ~/.ssh with strict permissions
-if [ -d "$STAGING/home/.ssh" ]; then
+if [ -d "$EXTRACT_DIR/home/.ssh" ]; then
   echo "🔑 Restoring ~/.ssh..."
   mkdir -p "$HOME/.ssh"
-  cp -a "$STAGING/home/.ssh/." "$HOME/.ssh/"
+  cp -a "$EXTRACT_DIR/home/.ssh/." "$HOME/.ssh/"
   chmod 0700 "$HOME/.ssh"
   find "$HOME/.ssh" -type f -exec chmod 0600 {} +
   find "$HOME/.ssh" -type f \( -name "*.pub" -o -name "known_hosts*" -o -name "config" \) -exec chmod 0644 {} +
 fi
 
 # 2. Restore ~/.gnupg with strict permissions
-if [ -d "$STAGING/home/.gnupg" ]; then
+if [ -d "$EXTRACT_DIR/home/.gnupg" ]; then
   echo "🔑 Restoring ~/.gnupg..."
   mkdir -p "$HOME/.gnupg"
-  cp -a "$STAGING/home/.gnupg/." "$HOME/.gnupg/"
+  cp -a "$EXTRACT_DIR/home/.gnupg/." "$HOME/.gnupg/"
   chmod 0700 "$HOME/.gnupg"
   find "$HOME/.gnupg" -type f -exec chmod 0600 {} +
   find "$HOME/.gnupg" -type d -exec chmod 0700 {} +
 fi
 
 # 3. Restore Herdr session memory
-if [ -d "$STAGING/home/.config/herdr" ]; then
+if [ -d "$EXTRACT_DIR/home/.config/herdr" ]; then
   echo "🧠 Restoring Herdr session memory..."
   mkdir -p "$HOME/.config/herdr"
-  cp -a "$STAGING/home/.config/herdr/." "$HOME/.config/herdr/"
+  cp -a "$EXTRACT_DIR/home/.config/herdr/." "$HOME/.config/herdr/"
   if [[ "$SRC_HOME" != "$HOME" && -f "$HOME/.config/herdr/session.json" ]]; then
     sed -i "s|$SRC_HOME|$HOME|g" "$HOME/.config/herdr/session.json"
   fi
 fi
-if [ -d "$STAGING/home/.local/state/herdr" ]; then
+if [ -d "$EXTRACT_DIR/home/.local/state/herdr" ]; then
   mkdir -p "$HOME/.local/state/herdr"
-  cp -a "$STAGING/home/.local/state/herdr/." "$HOME/.local/state/herdr/"
+  cp -a "$EXTRACT_DIR/home/.local/state/herdr/." "$HOME/.local/state/herdr/"
 fi
 
 # 4. Restore Antigravity CLI conversation memory & brain
-if [ -d "$STAGING/home/.gemini" ]; then
+if [ -d "$EXTRACT_DIR/home/.gemini" ]; then
   echo "🤖 Restoring Antigravity CLI memory & conversations..."
   mkdir -p "$HOME/.gemini"
-  cp -a "$STAGING/home/.gemini/." "$HOME/.gemini/"
+  cp -a "$EXTRACT_DIR/home/.gemini/." "$HOME/.gemini/"
   if [[ "$SRC_HOME" != "$HOME" ]]; then
     for jf in "$HOME/.gemini/config/hooks.json" "$HOME/.gemini/config/mcp_config.json" "$HOME/.gemini/antigravity-cli/settings.json" "$HOME/.gemini/projects.json"; do
       [ -f "$jf" ] && sed -i "s|$SRC_HOME|$HOME|g" "$jf"
@@ -109,39 +171,39 @@ if [ -d "$STAGING/home/.gemini" ]; then
 fi
 
 # 5. Restore Omasend, AirPodsTrayApp, and local helper binaries
-if [ -d "$STAGING/home/.config/omasend" ]; then
+if [ -d "$EXTRACT_DIR/home/.config/omasend" ]; then
   echo "📱 Restoring Omasend config..."
   mkdir -p "$HOME/.config/omasend"
-  cp -a "$STAGING/home/.config/omasend/." "$HOME/.config/omasend/"
+  cp -a "$EXTRACT_DIR/home/.config/omasend/." "$HOME/.config/omasend/"
   chmod 0600 "$HOME/.config/omasend/config.json" 2>/dev/null || true
   if [[ "$SRC_HOME" != "$HOME" && -f "$HOME/.config/omasend/config.json" ]]; then
     sed -i "s|$SRC_HOME|$HOME|g" "$HOME/.config/omasend/config.json"
   fi
 fi
 
-if [ -d "$STAGING/home/.config/AirPodsTrayApp" ]; then
+if [ -d "$EXTRACT_DIR/home/.config/AirPodsTrayApp" ]; then
   mkdir -p "$HOME/.config/AirPodsTrayApp"
-  cp -a "$STAGING/home/.config/AirPodsTrayApp/." "$HOME/.config/AirPodsTrayApp/"
+  cp -a "$EXTRACT_DIR/home/.config/AirPodsTrayApp/." "$HOME/.config/AirPodsTrayApp/"
 fi
 
-if [ -d "$STAGING/home/.local/bin" ]; then
+if [ -d "$EXTRACT_DIR/home/.local/bin" ]; then
   mkdir -p "$HOME/.local/bin"
-  cp -a "$STAGING/home/.local/bin/." "$HOME/.local/bin/" 2>/dev/null || true
+  cp -a "$EXTRACT_DIR/home/.local/bin/." "$HOME/.local/bin/" 2>/dev/null || true
   chmod +x "$HOME/.local/bin/"* 2>/dev/null || true
 fi
 
-if [ -f "$STAGING/home/.local/share/systemd/user/librepods.service" ]; then
+if [ -f "$EXTRACT_DIR/home/.local/share/systemd/user/librepods.service" ]; then
   mkdir -p "$HOME/.local/share/systemd/user"
-  cp -a "$STAGING/home/.local/share/systemd/user/librepods.service" "$HOME/.local/share/systemd/user/"
+  cp -a "$EXTRACT_DIR/home/.local/share/systemd/user/librepods.service" "$HOME/.local/share/systemd/user/"
   systemctl --user daemon-reload 2>/dev/null || true
   systemctl --user enable --now librepods.service 2>/dev/null || true
 fi
 
 # 6. Restore browser profiles (Firefox & Chromium)
-if [ -d "$STAGING/home/.config/mozilla" ]; then
+if [ -d "$EXTRACT_DIR/home/.config/mozilla" ]; then
   echo "🦊 Restoring Firefox profiles..."
   mkdir -p "$HOME/.config/mozilla"
-  cp -a "$STAGING/home/.config/mozilla/." "$HOME/.config/mozilla/"
+  cp -a "$EXTRACT_DIR/home/.config/mozilla/." "$HOME/.config/mozilla/"
   # Re-apply frosted glass CSS in case repo has newer styles
   if [ -d "$REPO_DIR/extensions/firefox-frosted-glass" ]; then
     for ff_profile in "$HOME/.config/mozilla/firefox"/*/; do
@@ -153,16 +215,16 @@ if [ -d "$STAGING/home/.config/mozilla" ]; then
   fi
 fi
 
-if [ -d "$STAGING/home/.config/chromium" ]; then
+if [ -d "$EXTRACT_DIR/home/.config/chromium" ]; then
   echo "🌐 Restoring Chromium profiles..."
   mkdir -p "$HOME/.config/chromium"
-  cp -a "$STAGING/home/.config/chromium/." "$HOME/.config/chromium/"
+  cp -a "$EXTRACT_DIR/home/.config/chromium/." "$HOME/.config/chromium/"
 fi
 
 # 7. Restore NetworkManager connections (eduroam, Wi-Fi), iwd, and custom CA anchors
-NM_FILES="$(find "$STAGING/system/nm-connections" -maxdepth 1 -type f 2>/dev/null | wc -l)"
-IWD_FILES="$(find "$STAGING/system/iwd" -maxdepth 1 -type f 2>/dev/null | wc -l)"
-CA_FILES="$(find "$STAGING/system/ca-anchors" -maxdepth 1 -type f 2>/dev/null | wc -l)"
+NM_FILES="$(find "$EXTRACT_DIR/system/nm-connections" -maxdepth 1 -type f 2>/dev/null | wc -l)"
+IWD_FILES="$(find "$EXTRACT_DIR/system/iwd" -maxdepth 1 -type f 2>/dev/null | wc -l)"
+CA_FILES="$(find "$EXTRACT_DIR/system/ca-anchors" -maxdepth 1 -type f 2>/dev/null | wc -l)"
 
 if [[ "$NM_FILES" -gt 0 || "$IWD_FILES" -gt 0 || "$CA_FILES" -gt 0 ]]; then
   echo "📡 Restoring NetworkManager profiles ($NM_FILES), iwd ($IWD_FILES), and CA anchors ($CA_FILES)..."
@@ -202,15 +264,15 @@ NETEOF
   chmod 0700 "$IMPORT_HELPER"
 
   if [ -t 0 ] && command -v sudo &>/dev/null; then
-    sudo bash "$IMPORT_HELPER" "$STAGING/system"
+    sudo bash "$IMPORT_HELPER" "$EXTRACT_DIR/system"
   elif command -v pkexec &>/dev/null; then
-    cmd=(bash "$IMPORT_HELPER" "$STAGING/system")
+    cmd=(bash "$IMPORT_HELPER" "$EXTRACT_DIR/system")
     if command -v omarchy-shell &>/dev/null; then
       omarchy-shell -q omarchy.polkit expect "${cmd[*]}" "Restore eduroam, Wi-Fi profiles, and CA certificates" || true
     fi
     pkexec "${cmd[@]}"
   else
-    echo "⚠️  Could not elevate privileges; copy $STAGING/system manually as root."
+    echo "⚠️  Could not elevate privileges; copy $EXTRACT_DIR/system manually as root."
   fi
 fi
 
