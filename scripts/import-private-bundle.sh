@@ -47,7 +47,9 @@ done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-STAGING="$(mktemp -d --tmpdir omarchy-bundle-restore.XXXXXX)"
+STAGE_BASE="${XDG_CACHE_HOME:-$HOME/.cache}"
+mkdir -p "$STAGE_BASE"
+STAGING="$(mktemp -d "$STAGE_BASE/omarchy-bundle-restore.XXXXXX")"
 chmod 0700 "$STAGING"
 
 cleanup() {

@@ -57,7 +57,9 @@ while [[ $# -gt 0 ]]; do
 done
 
 OUT_FILE="${OUT_FILE:-$HOME/omarchy-private-bundle-$(date +%Y%m%d).tar.zst.gpg}"
-STAGING="$(mktemp -d --tmpdir omarchy-bundle-stage.XXXXXX)"
+STAGE_BASE="${XDG_CACHE_HOME:-$HOME/.cache}"
+mkdir -p "$STAGE_BASE"
+STAGING="$(mktemp -d "$STAGE_BASE/omarchy-bundle-stage.XXXXXX")"
 chmod 0700 "$STAGING"
 
 cleanup() {
@@ -271,6 +273,9 @@ if [[ "$PUSH_GITHUB" == true ]]; then
     exit 1
   fi
 
+  # Free staging copy before preparing upload assets (avoids filling tmpfs /tmp)
+  rm -rf "$STAGING/home" "$STAGING/system"
+
   UPLOAD_DIR="$STAGING/upload"
   mkdir -p "$UPLOAD_DIR"
   UPLOAD_FILES=()
@@ -284,7 +289,7 @@ if [[ "$PUSH_GITHUB" == true ]]; then
       UPLOAD_FILES+=("$part")
     done
   else
-    cp "$OUT_FILE" "$UPLOAD_DIR/omarchy-private-bundle.tar.zst.gpg"
+    ln -s "$(realpath "$OUT_FILE")" "$UPLOAD_DIR/omarchy-private-bundle.tar.zst.gpg"
     UPLOAD_FILES+=("$UPLOAD_DIR/omarchy-private-bundle.tar.zst.gpg")
   fi
 
