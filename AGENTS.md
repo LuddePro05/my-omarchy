@@ -20,6 +20,11 @@
     - Pill background: dynamically matches the bar's adaptive background, tuned ~20% brighter via `pillBackground` (`Qt.lighter(background, 1.20)` / `Qt.darker(background, 1.10)`).
     - Drop shadow: rendered with `MultiEffect` (`shadowColor: Qt.rgba(0, 0, 0, 0.65)`, `shadowBlur: 0.7`, `shadowVerticalOffset: 2`).
     - Bar surface geometry: 32px height to provide 4px margin top and bottom so pills float with no bezel clipping and shadows render cleanly.
+## Migrating to a New Computer
+- **Full Agent Runbook**: Read and follow [`MIGRATE_AGENT.md`](MIGRATE_AGENT.md) whenever migrating or setting up a new Omarchy machine.
+- **Latest Omarchy Compatibility First**: When migrating to a new machine, inspect the installed Omarchy release (`omarchy version`, `omarchy commands`, read-only `/usr/share/omarchy/`, and the `omarchy` skill) before applying legacy configs or patches. If the latest Omarchy release offers a native, cleaner, or improved way to achieve the same preference or feature, **opt for the modern Omarchy-native path** instead of carrying over old workarounds, and sync those safe improvements back to `main`.
+- **Private Encrypted Vault**: Credentials, `eduroam`/Wi-Fi profiles, Herdr session memory, Antigravity CLI conversation history, browser profiles, and SSH/GPG keys are stored in the **private** GitHub repository `LuddePro05/my-omarchy-vault` (`latest` release, GPG AES-256 encrypted) and restored via `./scripts/import-private-bundle.sh --from-github` (or `./install.sh --from-github`). **NEVER** commit private state or secrets to this public repo.
+
 - **Safety Guidelines**:
   - NEVER edit anything under `/usr/share/omarchy/` (read-only system defaults).
   - Always back up user configs before editing (`*.bak.<timestamp>`).

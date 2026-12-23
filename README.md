@@ -151,6 +151,8 @@ my-omarchy/
 
 ## 🚀 Restoration on a New Computer
 
+> 🤖 **Migrating with an AI agent?** Point your agent on the new computer to [`MIGRATE_AGENT.md`](MIGRATE_AGENT.md) (e.g., *"Clone `LuddePro05/my-omarchy` to `~/Work/my-omarchy` and follow `MIGRATE_AGENT.md` to migrate my system cleanly for the latest Omarchy release"*). It includes the full automated workflow plus instructions to adopt newer native Omarchy features wherever available.
+
 On a fresh Omarchy Linux installation:
 
 1. **Clone the repository:**
