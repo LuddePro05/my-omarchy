@@ -1,4 +1,9 @@
 
+# --- Omarchy 4.6 Environment ---
+export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
+export PATH="$HOME/.local/bin:$OMARCHY_PATH/bin:$PATH"
+command -v mise &>/dev/null && eval "$(mise activate zsh)"
+
 # --- History Configuration ---
 HISTFILE=~/.zsh_history
 HISTSIZE=10000

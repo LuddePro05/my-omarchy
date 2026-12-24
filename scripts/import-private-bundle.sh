@@ -160,11 +160,111 @@ if [ -d "$EXTRACT_DIR/home/.local/state/herdr" ]; then
   cp -a "$EXTRACT_DIR/home/.local/state/herdr/." "$HOME/.local/state/herdr/"
 fi
 
-# 4. Restore Antigravity CLI conversation memory & brain
+# 4. Restore Antigravity CLI conversation memory & brain (safe merge for live sessions & Omarchy 4.6)
 if [ -d "$EXTRACT_DIR/home/.gemini" ]; then
-  echo "🤖 Restoring Antigravity CLI memory & conversations..."
-  mkdir -p "$HOME/.gemini"
-  cp -a "$EXTRACT_DIR/home/.gemini/." "$HOME/.gemini/"
+  echo "🤖 Restoring Antigravity CLI memory & conversations (merging safely)..."
+  mkdir -p "$HOME/.gemini/antigravity-cli" "$HOME/.gemini/config"
+
+  # Restore ~/.gemini/history without clobbering newer files
+  if [ -d "$EXTRACT_DIR/home/.gemini/history" ]; then
+    mkdir -p "$HOME/.gemini/history"
+    cp -an "$EXTRACT_DIR/home/.gemini/history/." "$HOME/.gemini/history/"
+  fi
+
+  # Restore ~/.gemini/config selectively (preserve Omarchy's built-in skills, AGENTS.md symlink, and config.json)
+  if [ -d "$EXTRACT_DIR/home/.gemini/config" ]; then
+    for cfg_item in hooks hooks.json mcp_config.json projects; do
+      if [ -e "$EXTRACT_DIR/home/.gemini/config/$cfg_item" ]; then
+        cp -an "$EXTRACT_DIR/home/.gemini/config/$cfg_item" "$HOME/.gemini/config/"
+      fi
+    done
+  fi
+
+  # Restore ~/.gemini/projects.json (merge if already present)
+  if [ -f "$EXTRACT_DIR/home/.gemini/projects.json" ]; then
+    if [ -f "$HOME/.gemini/projects.json" ]; then
+      python3 - "$EXTRACT_DIR/home/.gemini/projects.json" "$HOME/.gemini/projects.json" <<'PYEOF'
+import json, sys
+src_p, dst_p = sys.argv[1], sys.argv[2]
+try:
+    src = json.load(open(src_p))
+    dst = json.load(open(dst_p))
+    if isinstance(src, dict) and isinstance(dst, dict):
+        merged = dict(src)
+        merged.update(dst)
+        json.dump(merged, open(dst_p, "w"), indent=2)
+except Exception:
+    pass
+PYEOF
+    else
+      cp -a "$EXTRACT_DIR/home/.gemini/projects.json" "$HOME/.gemini/projects.json"
+    fi
+  fi
+
+  # Merge Antigravity CLI directories without overwriting live session files
+  if [ -d "$EXTRACT_DIR/home/.gemini/antigravity-cli" ]; then
+    for sub in annotations brain conversations implicit mcp media_cas presence; do
+      if [ -d "$EXTRACT_DIR/home/.gemini/antigravity-cli/$sub" ]; then
+        mkdir -p "$HOME/.gemini/antigravity-cli/$sub"
+        cp -an "$EXTRACT_DIR/home/.gemini/antigravity-cli/$sub/." "$HOME/.gemini/antigravity-cli/$sub/"
+      fi
+    done
+
+    # Restore OAuth token and state files if not already present (or copy OAuth token if missing)
+    for f in antigravity-oauth-token jetbox_summaries_proto.pb jetski_state.pbtxt installation_id; do
+      if [ -f "$EXTRACT_DIR/home/.gemini/antigravity-cli/$f" ] && [ ! -f "$HOME/.gemini/antigravity-cli/$f" ]; then
+        cp -a "$EXTRACT_DIR/home/.gemini/antigravity-cli/$f" "$HOME/.gemini/antigravity-cli/$f"
+      fi
+    done
+
+    # Merge history.jsonl
+    if [ -f "$EXTRACT_DIR/home/.gemini/antigravity-cli/history.jsonl" ]; then
+      if [ -f "$HOME/.gemini/antigravity-cli/history.jsonl" ]; then
+        python3 - "$EXTRACT_DIR/home/.gemini/antigravity-cli/history.jsonl" "$HOME/.gemini/antigravity-cli/history.jsonl" <<'PYEOF'
+import sys
+src_p, dst_p = sys.argv[1], sys.argv[2]
+seen = set()
+merged = []
+for p in (src_p, dst_p):
+    with open(p, "r", encoding="utf-8", errors="ignore") as f:
+        for line in f:
+            if line not in seen:
+                seen.add(line)
+                merged.append(line)
+with open(dst_p, "w", encoding="utf-8") as f:
+    f.writelines(merged)
+PYEOF
+      else
+        cp -a "$EXTRACT_DIR/home/.gemini/antigravity-cli/history.jsonl" "$HOME/.gemini/antigravity-cli/history.jsonl"
+      fi
+    fi
+
+    # Merge conversation_summaries.db safely across schema versions
+    if [ -f "$EXTRACT_DIR/home/.gemini/antigravity-cli/conversation_summaries.db" ]; then
+      if [ -f "$HOME/.gemini/antigravity-cli/conversation_summaries.db" ]; then
+        python3 - "$EXTRACT_DIR/home/.gemini/antigravity-cli/conversation_summaries.db" "$HOME/.gemini/antigravity-cli/conversation_summaries.db" <<'PYEOF'
+import sqlite3, sys
+src_db, dst_db = sys.argv[1], sys.argv[2]
+con = sqlite3.connect(dst_db, timeout=30)
+try:
+    con.execute("ATTACH DATABASE ? AS src", (src_db,))
+    for tbl in ("conversation_summaries", "conversation_parents"):
+        dst_cols = [r[1] for r in con.execute(f"PRAGMA main.table_info({tbl})")]
+        src_cols = [r[1] for r in con.execute(f"PRAGMA src.table_info({tbl})")]
+        common = [c for c in src_cols if c in dst_cols]
+        if common:
+            col_list = ", ".join(f"`{c}`" for c in common)
+            con.execute(f"INSERT OR IGNORE INTO main.{tbl} ({col_list}) SELECT {col_list} FROM src.{tbl}")
+    con.commit()
+finally:
+    con.close()
+PYEOF
+      else
+        cp -a "$EXTRACT_DIR/home/.gemini/antigravity-cli/conversation_summaries.db" "$HOME/.gemini/antigravity-cli/conversation_summaries.db"
+      fi
+    fi
+  fi
+
   if [[ "$SRC_HOME" != "$HOME" ]]; then
     for jf in "$HOME/.gemini/config/hooks.json" "$HOME/.gemini/config/mcp_config.json" "$HOME/.gemini/antigravity-cli/settings.json" "$HOME/.gemini/projects.json"; do
       [ -f "$jf" ] && sed -i "s|$SRC_HOME|$HOME|g" "$jf"

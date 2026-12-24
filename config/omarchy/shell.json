@@ -8,7 +8,7 @@
           "id": "ludde.clock",
           "format": "dddd HH:mm",
           "formatAlt": "d MMMM 'W'ww yyyy",
-          "verticalFormat": "HH\n—\nmm"
+          "verticalFormat": "HH\n\u2014\nmm"
         }
       ],
       "centerBegin": [
@@ -62,6 +62,9 @@
           "id": "omarchy.tray"
         },
         {
+          "id": "omarchy.camera"
+        },
+        {
           "id": "omarchy.keyboard-layout"
         },
         {
@@ -97,7 +100,11 @@
           "showPercentage": false
         }
       ],
-      "tray": []
+      "tray": [
+        {
+          "id": "superwhisper.panel"
+        }
+      ]
     },
     "position": "top"
   },
@@ -129,5 +136,19 @@
     "ludde.osd",
     "ludde.menu",
     "ludde.notifications"
-  ]
+  ],
+  "dock": {
+    "position": "bottom",
+    "background": "auto",
+    "pinned": [
+      "folio",
+      "omarchy-browser",
+      "omarchy-terminal",
+      "omarchy-agent",
+      "omacalc",
+      "omawrite",
+      "cliamp",
+      "Game Vibes"
+    ]
+  }
 }

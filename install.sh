@@ -161,10 +161,52 @@ if [ -f "$HOME/.config/hypr/monitors.lua" ]; then
   fi
 fi
 
-# 4. Deploy ~/.config items
+# 4. Deploy ~/.config items (Omarchy 4.6+ safe: skip legacy uwsm/waybar/walker/mimeapps/hypr/*.conf)
 echo "📁 Deploying configurations into ~/.config..."
-mkdir -p "$HOME/.config"
-cp -a "$SCRIPT_DIR/config/"* "$HOME/.config/"
+mkdir -p "$HOME/.config" "$HOME/.config/hypr" "$HOME/.config/omarchy/backgrounds" "$HOME/.config/omarchy/branding" "$HOME/.config/omarchy/plugins"
+
+for item in alacritty autostart btop Code eza fastfetch fontconfig ghostty git gtk-4.0 herdr imv kitty mise nvim obsidian owe papersize starship-powerline-dir.c starship.toml Typora user-dirs.dirs xournalpp environment.d chromium-flags.conf brave-flags.conf; do
+  if [ -e "$SCRIPT_DIR/config/$item" ]; then
+    cp -a "$SCRIPT_DIR/config/$item" "$HOME/.config/"
+  fi
+done
+
+# Deploy modern Hyprland Lua configs + hyprsunset.conf + xdph.conf
+for hf in hyprland.lua bindings.lua looknfeel.lua input.lua autostart.lua monitors.lua hyprsunset.conf xdph.conf; do
+  [ -f "$SCRIPT_DIR/config/hypr/$hf" ] && cp -a "$SCRIPT_DIR/config/hypr/$hf" "$HOME/.config/hypr/$hf"
+done
+
+# Deploy Omarchy branding, backgrounds, shell.toml, and ludde.* plugins (preserving existing plugins like superwhisper-panel)
+[ -d "$SCRIPT_DIR/config/omarchy/backgrounds" ] && cp -a "$SCRIPT_DIR/config/omarchy/backgrounds/." "$HOME/.config/omarchy/backgrounds/"
+[ -d "$SCRIPT_DIR/config/omarchy/branding" ] && cp -a "$SCRIPT_DIR/config/omarchy/branding/." "$HOME/.config/omarchy/branding/"
+[ -f "$SCRIPT_DIR/config/omarchy/shell.toml" ] && cp -a "$SCRIPT_DIR/config/omarchy/shell.toml" "$HOME/.config/omarchy/shell.toml"
+for lp in "$SCRIPT_DIR"/config/omarchy/plugins/ludde.*; do
+  [ -d "$lp" ] && cp -a "$lp" "$HOME/.config/omarchy/plugins/"
+done
+if [ -f "$SCRIPT_DIR/config/omarchy/shell.json" ]; then
+  if [ -f "$HOME/.config/omarchy/shell.json" ]; then
+    python3 - "$SCRIPT_DIR/config/omarchy/shell.json" "$HOME/.config/omarchy/shell.json" <<'PYEOF'
+import json, sys
+repo_p, cur_p = sys.argv[1], sys.argv[2]
+merged = json.load(open(repo_p))
+cur = json.load(open(cur_p))
+if "dock" in cur and "dock" not in merged:
+    merged["dock"] = cur["dock"]
+tray = merged.setdefault("bar", {}).setdefault("layout", {}).setdefault("tray", [])
+for item in cur.get("bar", {}).get("layout", {}).get("tray", []):
+    if not any(x.get("id") == item.get("id") for x in tray):
+        tray.append(item)
+with open(cur_p, "w") as f:
+    json.dump(merged, f, indent=2)
+    f.write("\n")
+PYEOF
+  else
+    cp -a "$SCRIPT_DIR/config/omarchy/shell.json" "$HOME/.config/omarchy/shell.json"
+  fi
+fi
+if [ -f "$SCRIPT_DIR/config/omarchy/hooks/theme-set.d/20-firefox-theme" ] && command -v omarchy &>/dev/null; then
+  omarchy hook install theme-set "$SCRIPT_DIR/config/omarchy/hooks/theme-set.d/20-firefox-theme" || true
+fi
 
 if [[ "$PRESERVE_MONITORS" == true && -f "$BACKUP_DIR/hypr/monitors.lua" ]]; then
   cp -a "$BACKUP_DIR/hypr/monitors.lua" "$HOME/.config/hypr/monitors.lua"
@@ -378,7 +420,12 @@ if command -v omarchy &>/dev/null; then
   if command -v firefox &>/dev/null; then
     omarchy default browser firefox 2>/dev/null || true
   fi
-  omarchy default agent agy 2>/dev/null || true
+  if command -v kitty &>/dev/null; then
+    omarchy default terminal kitty 2>/dev/null || true
+  fi
+  if command -v nvim &>/dev/null; then
+    omarchy default editor nvim 2>/dev/null || true
+  fi
 fi
 
 # 15. Ensure Herdr integration and agent setup

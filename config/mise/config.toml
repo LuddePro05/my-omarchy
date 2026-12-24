@@ -1,5 +1,4 @@
 [tools]
-antigravity-cli = { version = "1.4.5", minimum_release_age = "0s", lazy = true, auto_update = "4h" }
 go = "latest"
 java = "latest"
 node = "26.13.1"
