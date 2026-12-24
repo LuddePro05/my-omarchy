@@ -30,5 +30,8 @@ require("default.hypr.toggles")
 -- Look and feel overrides (loaded after toggles so custom blur & rules take precedence)
 require("hypr.looknfeel")
 
+-- Niri/Noctalia-style zoomed-out scrolling layout overview
+require("hypr.scrolloverview")
+
 -- Add any other personal Hyprland configuration below.
 -- o.window("qemu", { workspace = "5" })

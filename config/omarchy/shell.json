@@ -54,6 +54,9 @@
       ],
       "left": [
         {
+          "id": "ludde.menu"
+        },
+        {
           "id": "ludde.workspaces"
         }
       ],

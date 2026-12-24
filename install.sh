@@ -172,7 +172,7 @@ for item in alacritty autostart btop Code eza fastfetch fontconfig ghostty git g
 done
 
 # Deploy modern Hyprland Lua configs + hyprsunset.conf + xdph.conf
-for hf in hyprland.lua bindings.lua looknfeel.lua input.lua autostart.lua monitors.lua hyprsunset.conf xdph.conf; do
+for hf in hyprland.lua bindings.lua looknfeel.lua input.lua autostart.lua monitors.lua scrolloverview.lua hyprsunset.conf xdph.conf; do
   [ -f "$SCRIPT_DIR/config/hypr/$hf" ] && cp -a "$SCRIPT_DIR/config/hypr/$hf" "$HOME/.config/hypr/$hf"
 done
 
