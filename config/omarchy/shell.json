@@ -81,7 +81,7 @@
         },
         {
           "autoCheckUpdates": true,
-          "id": "omaplug"
+          "id": "io.github.fross100.omaplug"
         },
         {
           "id": "omarchy.monitor"
