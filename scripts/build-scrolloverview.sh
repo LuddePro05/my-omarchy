@@ -7,7 +7,7 @@ set -euo pipefail
 REPO_URL="${SCROLLOVERVIEW_REPO:-https://github.com/yayuuu/hyprland-scroll-overview.git}"
 BRANCH="${SCROLLOVERVIEW_BRANCH:-main}"
 INSTALL_DIR="${HOME}/.local/lib/hyprland-plugins"
-INSTALL_PATH="${INSTALL_DIR}/scrolloverview.so"
+INSTALL_PATH="${INSTALL_DIR}/scrolloverview-omarchy.so"
 
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/scrolloverview-build.XXXXXX")"
 trap 'rm -rf "${TMP_DIR}"' EXIT

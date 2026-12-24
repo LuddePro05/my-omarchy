@@ -3,7 +3,7 @@
 -- Rebuild after Hyprland updates with: ~/Work/my-omarchy/scripts/build-scrolloverview.sh
 
 local paths = require("default.hypr.paths")
-local PLUGIN_PATH = paths.home .. "/.local/lib/hyprland-plugins/scrolloverview.so"
+local PLUGIN_PATH = paths.home .. "/.local/lib/hyprland-plugins/scrolloverview-omarchy.so"
 
 local function plugin_installed()
   local file = io.open(PLUGIN_PATH, "r")

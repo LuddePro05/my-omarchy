@@ -21,9 +21,11 @@ BarWidget {
   property string focusedWindowAddress: ""
   property int focusedWsId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
   property var matrixRows: [
-    { wsId: 1, focused: true, extraShift: "none", windows: [], cells: [{ isEmptySlot: true, isFocused: true, address: "", appName: "", title: "" }] },
-    { wsId: 2, focused: false, extraShift: "none", windows: [], cells: [{ isEmptySlot: true, isFocused: false, address: "", appName: "", title: "" }] }
+    { wsId: 1, focused: true, focusedCol: 0, extraShift: "none", windows: [], cells: [{ isEmptySlot: true, isFocused: true, address: "", appName: "", title: "" }] },
+    { wsId: 2, focused: false, focusedCol: 0, extraShift: "none", windows: [], cells: [{ isEmptySlot: true, isFocused: false, address: "", appName: "", title: "" }] }
   ]
+  // Precomputed 3x3 sliding viewport rows for the compact bar icon
+  property var visibleBarRows: []
   property int maxCols: 1
 
   readonly property string home: Quickshell.env("HOME")
@@ -66,6 +68,67 @@ BarWidget {
     var dot = cls.lastIndexOf(".")
     var name = dot !== -1 ? cls.slice(dot + 1) : cls
     return name.length > 0 ? name.charAt(0).toUpperCase() + name.slice(1) : "App"
+  }
+
+  // Compute a sliding 3-item full-size window centered on activeIdx,
+  // returning start/end indices plus whether smaller darker overflow dots exist.
+  function computeSlidingWindow(total, activeIdx) {
+    if (total <= 3) {
+      return { start: 0, end: total - 1, hasPrev: false, hasNext: false }
+    }
+    var clampedActive = Math.max(0, Math.min(total - 1, activeIdx))
+    var start = Math.max(0, Math.min(total - 3, clampedActive - 1))
+    var end = start + 2
+    return {
+      start: start,
+      end: end,
+      hasPrev: start > 0,
+      hasNext: end < total - 1
+    }
+  }
+
+  function buildBarDotsForRow(row, rowIdx, totalRows, forceOverflowRow) {
+    var cells = row.cells || []
+    var totalCols = cells.length
+    var activeCol = row.focused ? row.focusedCol : 0
+    var colWin = computeSlidingWindow(totalCols, activeCol)
+    var dots = []
+
+    if (colWin.hasPrev) {
+      dots.push({
+        isOverflow: true,
+        isFocused: false,
+        isEmptySlot: false,
+        rowIdx: rowIdx,
+        colIdx: 0,
+        totalCols: totalCols
+      })
+    }
+
+    for (var c = colWin.start; c <= colWin.end; c++) {
+      var cell = cells[c]
+      dots.push({
+        isOverflow: forceOverflowRow,
+        isFocused: !forceOverflowRow && !!cell.isFocused,
+        isEmptySlot: !!cell.isEmptySlot,
+        rowIdx: rowIdx,
+        colIdx: c,
+        totalCols: totalCols
+      })
+    }
+
+    if (colWin.hasNext) {
+      dots.push({
+        isOverflow: true,
+        isFocused: false,
+        isEmptySlot: true,
+        rowIdx: rowIdx,
+        colIdx: totalCols - 1,
+        totalCols: totalCols
+      })
+    }
+
+    return dots
   }
 
   function rebuildMatrix() {
@@ -124,6 +187,7 @@ BarWidget {
     var rows = []
     var colsMax = 1
     var shifts = root.extraShiftMap || ({})
+    var focusedRowIndex = 0
 
     for (var id = 1; id <= endWs; id++) {
       var wsWins = windowsByWs[id] ? windowsByWs[id].slice() : []
@@ -133,8 +197,11 @@ BarWidget {
       })
 
       var isWsFocused = (id === root.focusedWsId)
+      if (isWsFocused) focusedRowIndex = rows.length
+
       var shiftState = shifts[String(id)] ? String(shifts[String(id)]) : "none"
       var hasFocusedWin = false
+      var focusedColIdx = 0
 
       var cells = []
       for (var w = 0; w < wsWins.length; w++) {
@@ -144,9 +211,11 @@ BarWidget {
           if (root.focusedWindowAddress && win.address === root.focusedWindowAddress) {
             winFocused = true
             hasFocusedWin = true
+            focusedColIdx = w
           } else if (!root.focusedWindowAddress && win.focusHistoryID === 0) {
             winFocused = true
             hasFocusedWin = true
+            focusedColIdx = w
           }
         }
         cells.push({
@@ -159,7 +228,6 @@ BarWidget {
       }
 
       if (isWsFocused && shiftState === "none" && wsWins.length > 0 && !hasFocusedWin) {
-        // Highlight the most recently focused window on this workspace if address didn't match
         var bestIdx = 0
         var bestHist = wsWins[0].focusHistoryID
         for (var b = 1; b < wsWins.length; b++) {
@@ -169,11 +237,14 @@ BarWidget {
           }
         }
         cells[bestIdx].isFocused = true
+        focusedColIdx = bestIdx
       }
 
-      // Always append one available blank slot to the right of occupied rows
+      // Always include one available blank slot to the right of occupied rows
       // (and as the single slot for the empty bottom workspace row).
       var blankFocused = isWsFocused && (wsWins.length === 0 || shiftState !== "none")
+      if (blankFocused) focusedColIdx = cells.length
+
       cells.push({
         isEmptySlot: true,
         isFocused: blankFocused,
@@ -187,14 +258,43 @@ BarWidget {
       rows.push({
         wsId: id,
         focused: isWsFocused,
+        focusedCol: focusedColIdx,
         extraShift: shiftState,
         windows: wsWins,
         cells: cells
       })
     }
 
+    // Build sliding 3x3 bar rows with smaller darker overflow dots up/down/left/right
+    var rowWin = computeSlidingWindow(rows.length, focusedRowIndex)
+    var barRows = []
+    if (rowWin.hasPrev) {
+      var prevRowIdx = rowWin.start - 1
+      barRows.push({
+        isOverflowRow: true,
+        focused: false,
+        dots: buildBarDotsForRow(rows[prevRowIdx], prevRowIdx, rows.length, true)
+      })
+    }
+    for (var r = rowWin.start; r <= rowWin.end; r++) {
+      barRows.push({
+        isOverflowRow: false,
+        focused: rows[r].focused,
+        dots: buildBarDotsForRow(rows[r], r, rows.length, false)
+      })
+    }
+    if (rowWin.hasNext) {
+      var nextRowIdx = rowWin.end + 1
+      barRows.push({
+        isOverflowRow: true,
+        focused: false,
+        dots: buildBarDotsForRow(rows[nextRowIdx], nextRowIdx, rows.length, true)
+      })
+    }
+
     root.maxCols = colsMax
     root.matrixRows = rows
+    root.visibleBarRows = barRows
   }
 
   function scheduleClientsRefresh() {
@@ -397,9 +497,10 @@ BarWidget {
   }
 
   readonly property int rowCount: Math.max(1, root.matrixRows.length)
-  readonly property real dotHeight: rowCount <= 3 ? 4 : (rowCount === 4 ? 3 : 2.5)
-  readonly property real rowGap: rowCount <= 4 ? 2 : 1.5
-  readonly property real colGap: 3
+  readonly property int visRowCount: Math.max(1, root.visibleBarRows.length)
+  readonly property real fullDotSize: visRowCount <= 2 ? 4.5 : (visRowCount === 3 ? 4.0 : (visRowCount === 4 ? 3.5 : 3.0))
+  readonly property real smallDotSize: Math.max(1.8, fullDotSize * 0.56)
+  readonly property real dotGap: visRowCount <= 2 ? 2.5 : (visRowCount === 3 ? 2.0 : 1.5)
 
   implicitWidth: Math.max(Style.space(26), matrixContainer.implicitWidth + Style.space(10)) + trailingGap
   implicitHeight: root.barSize
@@ -427,54 +528,63 @@ BarWidget {
     Column {
       id: matrixContainer
       anchors.centerIn: parent
-      spacing: root.rowGap
+      spacing: root.dotGap
 
       Repeater {
-        model: root.matrixRows
+        model: root.visibleBarRows
 
         Row {
-          id: rowItem
+          id: barRow
           required property var modelData
           required property int index
 
-          spacing: root.colGap
+          spacing: root.dotGap
+          height: barRow.modelData.isOverflowRow ? root.smallDotSize : root.fullDotSize
 
           Repeater {
-            model: rowItem.modelData.cells
+            model: barRow.modelData.dots
 
             Item {
-              id: cellItem
+              id: cellSlot
               required property var modelData
               required property int index
 
+              readonly property bool isOverflow: !!modelData.isOverflow
               readonly property bool isFocused: !!modelData.isFocused
               readonly property bool isEmptySlot: !!modelData.isEmptySlot
+              readonly property real diameter: isOverflow ? root.smallDotSize : root.fullDotSize
               readonly property color glowColor: root.rowGlowColor(
-                rowItem.index,
+                modelData.rowIdx,
                 root.rowCount,
-                cellItem.index,
-                rowItem.modelData.cells.length
+                modelData.colIdx,
+                modelData.totalCols
               )
 
-              width: isFocused ? 8 : (isEmptySlot ? 4 : 5)
-              height: root.dotHeight
-
-              Behavior on width {
-                NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic }
-              }
+              width: isOverflow && !barRow.modelData.isOverflowRow ? root.smallDotSize : root.fullDotSize
+              height: barRow.height
 
               Rectangle {
-                anchors.fill: parent
-                radius: height / 2
-                color: cellItem.isFocused
-                  ? "#ffffff"
-                  : (cellItem.isEmptySlot
-                    ? Qt.rgba(1, 1, 1, rowItem.modelData.focused ? 0.20 : 0.10)
-                    : Qt.rgba(1, 1, 1, rowItem.modelData.focused ? 0.68 : 0.42))
-                border.width: cellItem.isEmptySlot && !cellItem.isFocused ? 1 : 0
-                border.color: Qt.rgba(1, 1, 1, rowItem.modelData.focused ? 0.40 : 0.24)
+                anchors.centerIn: parent
+                width: cellSlot.diameter
+                height: cellSlot.diameter
+                radius: width / 2
 
-                layer.enabled: cellItem.isFocused
+                Behavior on width { NumberAnimation { duration: Style.duration(150); easing.type: Easing.OutCubic } }
+                Behavior on height { NumberAnimation { duration: Style.duration(150); easing.type: Easing.OutCubic } }
+
+                // All dots are equal circular dots; active dot is colored in & glowing;
+                // overflow dots (beyond 3x3) are smaller and darker.
+                color: cellSlot.isFocused
+                  ? Qt.lighter(cellSlot.glowColor, 1.32)
+                  : (cellSlot.isOverflow
+                    ? Qt.rgba(1, 1, 1, cellSlot.isEmptySlot ? 0.16 : 0.24)
+                    : (cellSlot.isEmptySlot
+                      ? Qt.rgba(1, 1, 1, barRow.modelData.focused ? 0.14 : 0.08)
+                      : Qt.rgba(1, 1, 1, barRow.modelData.focused ? 0.68 : 0.44)))
+                border.width: (!cellSlot.isFocused && !cellSlot.isOverflow && cellSlot.isEmptySlot) ? 1 : 0
+                border.color: Qt.rgba(1, 1, 1, barRow.modelData.focused ? 0.42 : 0.26)
+
+                layer.enabled: cellSlot.isFocused
                 layer.effect: Component {
                   Item {
                     id: dotGlowRoot
@@ -485,12 +595,12 @@ BarWidget {
                       source: dotGlowRoot.source
                       autoPaddingEnabled: true
                       shadowEnabled: true
-                      shadowColor: cellItem.glowColor
-                      shadowBlur: 0.38
+                      shadowColor: cellSlot.glowColor
+                      shadowBlur: 0.40
                       shadowScale: 1.0
                       shadowVerticalOffset: 0
                       shadowHorizontalOffset: 0
-                      shadowOpacity: 0.95
+                      shadowOpacity: 0.85
                     }
 
                     MultiEffect {
@@ -498,40 +608,25 @@ BarWidget {
                       source: dotGlowRoot.source
                       autoPaddingEnabled: true
                       shadowEnabled: true
-                      shadowColor: cellItem.glowColor
+                      shadowColor: cellSlot.glowColor
                       shadowBlur: 0.22
                       shadowScale: 1.0
                       shadowVerticalOffset: 0
                       shadowHorizontalOffset: 0
-                      shadowOpacity: 1.0
-                    }
-
-                    MultiEffect {
-                      anchors.fill: parent
-                      source: dotGlowRoot.source
-                      autoPaddingEnabled: true
-                      shadowEnabled: true
-                      shadowColor: cellItem.glowColor
-                      shadowBlur: 0.12
-                      shadowScale: 1.0
-                      shadowVerticalOffset: 0
-                      shadowHorizontalOffset: 0
-                      shadowOpacity: 1.0
-                    }
-
-                    MultiEffect {
-                      anchors.fill: parent
-                      source: dotGlowRoot.source
-                      autoPaddingEnabled: true
-                      shadowEnabled: true
-                      shadowColor: cellItem.glowColor
-                      shadowBlur: 0.06
-                      shadowScale: 1.0
-                      shadowVerticalOffset: 0
-                      shadowHorizontalOffset: 0
                       shadowOpacity: 0.90
-                      colorization: 0.18
-                      colorizationColor: cellItem.glowColor
+                    }
+
+                    MultiEffect {
+                      anchors.fill: parent
+                      source: dotGlowRoot.source
+                      autoPaddingEnabled: true
+                      shadowEnabled: true
+                      shadowColor: cellSlot.glowColor
+                      shadowBlur: 0.10
+                      shadowScale: 1.0
+                      shadowVerticalOffset: 0
+                      shadowHorizontalOffset: 0
+                      shadowOpacity: 0.95
                     }
                   }
                 }
@@ -550,7 +645,7 @@ BarWidget {
     owner: root
     open: root.popupOpen
     triggerMode: "hover"
-    contentWidth: popup.fittedContentWidth(Math.max(Style.space(260), popupColumn.implicitWidth + popup.padding * 2 + 8), Style.space(620))
+    contentWidth: popup.fittedContentWidth(Math.max(Style.space(275), popupColumn.implicitWidth + popup.padding * 2 + 8), Style.space(620))
     contentHeight: popup.fittedContentHeight(popupColumn.implicitHeight)
 
     onContainsMouseChanged: {
@@ -566,7 +661,7 @@ BarWidget {
       spacing: Style.space(8)
 
       RowLayout {
-        width: Math.max(popupRowsCol.implicitWidth, Style.space(220))
+        width: Math.max(popupRowsCol.implicitWidth, Style.space(255))
         spacing: Style.space(8)
 
         Text {
@@ -602,47 +697,9 @@ BarWidget {
             required property var modelData
             required property int index
 
-            readonly property color rowAccent: root.rowGlowColor(popupRow.index, root.rowCount, 0, 1)
             spacing: Style.space(6)
 
-            // Workspace number badge (left column)
-            Rectangle {
-              id: wsBadge
-              width: Style.space(26)
-              height: Style.space(38)
-              radius: Style.space(8)
-              color: popupRow.modelData.focused
-                ? Qt.rgba(popupRow.rowAccent.r, popupRow.rowAccent.g, popupRow.rowAccent.b, 0.24)
-                : (wsBadgeArea.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.05))
-              border.width: 1
-              border.color: popupRow.modelData.focused
-                ? Qt.rgba(popupRow.rowAccent.r, popupRow.rowAccent.g, popupRow.rowAccent.b, 0.75)
-                : Qt.rgba(1, 1, 1, 0.10)
-
-              Text {
-                anchors.centerIn: parent
-                textFormat: Text.PlainText
-                text: popupRow.modelData.wsId === 10 ? "0" : String(popupRow.modelData.wsId)
-                color: popupRow.modelData.focused ? "#ffffff" : Commons.Color.popups.text
-                opacity: popupRow.modelData.focused || popupRow.modelData.windows.length > 0 ? 1.0 : 0.45
-                font.family: Style.font.family
-                font.pixelSize: Style.font.body
-                font.bold: popupRow.modelData.focused
-              }
-
-              MouseArea {
-                id: wsBadgeArea
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                  root.popupOpen = false
-                  root.focusWorkspace(popupRow.modelData.wsId)
-                }
-              }
-            }
-
-            // Window & blank slot cards along the scrolling row
+            // Window & blank slot cards along the scrolling row (no workspace numbers)
             Repeater {
               model: popupRow.modelData.cells
 
