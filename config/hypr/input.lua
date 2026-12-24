@@ -60,6 +60,9 @@
 hl.config({
   input = {
     kb_variant = "nodeadkeys",
+    touchpad = {
+      disable_while_typing = false,
+    },
   },
   gestures = {
     workspace_swipe_invert = false,
