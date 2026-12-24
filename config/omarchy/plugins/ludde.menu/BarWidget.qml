@@ -88,11 +88,11 @@ BarWidget {
           autoPaddingEnabled: false
           shadowEnabled: true
           shadowColor: root.glowColor
-          shadowBlur: root.boostedGlow ? 0.95 : 0.72
-          shadowScale: root.boostedGlow ? 1.14 : 1.06
+          shadowBlur: root.boostedGlow ? 0.52 : 0.40
+          shadowScale: root.boostedGlow ? 1.06 : 1.0
           shadowVerticalOffset: 0
           shadowHorizontalOffset: 0
-          shadowOpacity: root.boostedGlow ? 1.0 : 0.65
+          shadowOpacity: root.boostedGlow ? 1.0 : 0.85
 
           Behavior on shadowOpacity { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
           Behavior on shadowBlur { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
@@ -104,11 +104,11 @@ BarWidget {
           autoPaddingEnabled: false
           shadowEnabled: true
           shadowColor: root.glowColor
-          shadowBlur: root.boostedGlow ? 0.50 : 0.36
-          shadowScale: root.boostedGlow ? 1.06 : 1.02
+          shadowBlur: root.boostedGlow ? 0.28 : 0.22
+          shadowScale: 1.0
           shadowVerticalOffset: 0
           shadowHorizontalOffset: 0
-          shadowOpacity: root.boostedGlow ? 1.0 : 0.80
+          shadowOpacity: root.boostedGlow ? 1.0 : 0.90
 
           Behavior on shadowOpacity { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
         }
@@ -119,11 +119,11 @@ BarWidget {
           autoPaddingEnabled: false
           shadowEnabled: true
           shadowColor: root.glowColor
-          shadowBlur: 0.20
+          shadowBlur: 0.10
           shadowScale: 1.0
           shadowVerticalOffset: 0
           shadowHorizontalOffset: 0
-          shadowOpacity: root.boostedGlow ? 1.0 : 0.90
+          shadowOpacity: root.boostedGlow ? 1.0 : 0.95
 
           Behavior on shadowOpacity { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
         }

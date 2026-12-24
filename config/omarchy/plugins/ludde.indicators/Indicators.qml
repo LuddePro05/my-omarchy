@@ -556,6 +556,8 @@ BarWidget {
         Item {
           id: indicatorGlowEffect
           property var source
+          readonly property real glowLum: 0.2126 * indicatorSlot.glowColor.r + 0.7152 * indicatorSlot.glowColor.g + 0.0722 * indicatorSlot.glowColor.b
+          readonly property real glowIntensity: Math.max(0.58, Math.min(1.0, 0.48 / Math.max(0.35, glowLum)))
 
           // Pass 1: Wide electric glow aura
           MultiEffect {
@@ -568,7 +570,7 @@ BarWidget {
             shadowScale: 1.0
             shadowVerticalOffset: 0
             shadowHorizontalOffset: 0
-            shadowOpacity: indicatorSlot.iconActive ? 1.0 : 0.40
+            shadowOpacity: (indicatorSlot.iconActive ? 0.85 : 0.40) * indicatorGlowEffect.glowIntensity
 
             Behavior on shadowOpacity {
               NumberAnimation { duration: 150 }
@@ -583,14 +585,14 @@ BarWidget {
             autoPaddingEnabled: false
             shadowEnabled: true
             shadowColor: indicatorSlot.glowColor
-            shadowBlur: 0.24
+            shadowBlur: 0.22
             shadowScale: 1.0
             shadowVerticalOffset: 0
             shadowHorizontalOffset: 0
-            shadowOpacity: 1.0
+            shadowOpacity: 0.90 * indicatorGlowEffect.glowIntensity
           }
 
-          // Pass 3: Dense saturated core halo hugging the white glyph
+          // Pass 3: Tight core halo hugging the white glyph
           MultiEffect {
             anchors.fill: parent
             visible: indicatorSlot.iconActive
@@ -602,7 +604,7 @@ BarWidget {
             shadowScale: 1.0
             shadowVerticalOffset: 0
             shadowHorizontalOffset: 0
-            shadowOpacity: 1.0
+            shadowOpacity: 0.95 * indicatorGlowEffect.glowIntensity
           }
         }
       }

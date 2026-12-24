@@ -2582,9 +2582,9 @@ Item {
     clip: true
     implicitWidth: root.vertical ? (dragged ? dragged.widgetWidth : 0) : length
     implicitHeight: root.vertical ? length : (dragged ? dragged.widgetHeight : 0)
-    Layout.preferredWidth: implicitWidth
-    Layout.preferredHeight: implicitHeight
-    Layout.alignment: Qt.AlignLeft | Qt.AlignTop
+
+    onImplicitWidthChanged: if (parent && typeof parent.relayout === "function") parent.relayout()
+    onImplicitHeightChanged: if (parent && typeof parent.relayout === "function") parent.relayout()
 
     Component.onCompleted: root.registerDragSpacer(spacer)
     Component.onDestruction: root.unregisterDragSpacer(spacer)
@@ -2681,10 +2681,10 @@ Item {
     }
   }
 
-  // A layout rather than a Row or Column: sizes drive it, so spacers and a
-  // folding dragged widget move their neighbours as they grow and shrink,
-  // and it keeps placing a widget folded to nothing where it left.
-  component ModuleList: GridLayout {
+  // Positioned synchronously rather than via GridLayout, whose deferred
+  // updatePolish() lags one frame behind implicitWidth/anchors.right and
+  // visibly shifts sibling icons whenever a tray or drawer animates.
+  component ModuleList: Item {
     id: moduleListRoot
 
     // The widgets the list shows, by their keys (root.layoutWidgets).
@@ -2708,13 +2708,59 @@ Item {
     // is shown (BarModel.sectionRows).
     property var rowMemo: ({})
     readonly property var listRows: BarModel.sectionRows(keys, root.sectionSpacers(region, window), rowMemo)
+    property bool _layingOut: false
 
     visible: listRows.length > 0
-    flow: root.vertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
-    rowSpacing: 0
-    columnSpacing: 0
+
+    function relayout() {
+      if (_layingOut) return
+      _layingOut = true
+      try {
+        var n = rowRepeater.count
+        var total = 0
+        var maxCross = 0
+        for (var i = 0; i < n; i++) {
+          var child = rowRepeater.itemAt(i)
+          if (!child) continue
+          var len = root.vertical ? (child.implicitHeight || 0) : (child.implicitWidth || 0)
+          var cross = root.vertical ? (child.implicitWidth || 0) : (child.implicitHeight || 0)
+          if (root.vertical) {
+            child.x = 0
+            child.y = total
+            child.width = cross
+            child.height = len
+          } else {
+            child.x = total
+            child.y = 0
+            child.width = len
+            child.height = cross
+          }
+          total += len
+          if (cross > maxCross) maxCross = cross
+        }
+        if (root.vertical) {
+          moduleListRoot.implicitWidth = maxCross
+          moduleListRoot.implicitHeight = total
+        } else {
+          moduleListRoot.implicitWidth = total
+          moduleListRoot.implicitHeight = maxCross
+        }
+        moduleListRoot.width = moduleListRoot.implicitWidth
+        moduleListRoot.height = moduleListRoot.implicitHeight
+      } finally {
+        _layingOut = false
+      }
+    }
+
+    Component.onCompleted: relayout()
+    onVisibleChanged: relayout()
+    Connections {
+      target: root
+      function onVerticalChanged() { moduleListRoot.relayout() }
+    }
 
     Repeater {
+      id: rowRepeater
       // Keyed rows, so a config change or a drag only adds, moves and removes
       // the slots and spacers that changed. A list makes no slots while it is
       // hidden, where they would hold their widgets out of sight, or before it
@@ -2724,6 +2770,10 @@ Item {
         objectProp: "key"
         values: moduleListRoot.visible && moduleListRoot.pool ? moduleListRoot.listRows : []
       }
+
+      onItemAdded: moduleListRoot.relayout()
+      onItemRemoved: moduleListRoot.relayout()
+      onCountChanged: moduleListRoot.relayout()
 
       delegate: DelegateChooser {
         role: "kind"
@@ -3065,7 +3115,7 @@ Item {
     var all = root.layoutWidgets && root.layoutWidgets.sections && root.layoutWidgets.sections.right ? root.layoutWidgets.sections.right : []
     var uncolored = []
     var excludedFromGradient = [
-      "omarchy.tray", "omarchy.keyboard-layout",
+      "omarchy.keyboard-layout",
       "omarchy.bluetooth", "omarchy.network", "omarchy.audio",
       "omarchy.power", "omarchy.microphone"
     ]
@@ -3312,21 +3362,21 @@ Item {
       ? (root.barDragLengths[root.barDragHome] || 0)
       : Math.round(root.vertical ? widgetHeight : widgetWidth)
 
+    // Perceptual luminance compensation so high-luminance hues (cyan, green,
+    // yellow) glow at the same visual intensity as deeper hues (purple, blue).
+    readonly property real glowLuminance: 0.2126 * semanticColor.r + 0.7152 * semanticColor.g + 0.0722 * semanticColor.b
+    readonly property real glowIntensity: Math.max(0.58, Math.min(1.0, 0.48 / Math.max(0.35, glowLuminance)))
+
     // Where the dragged widget lands when it goes back where it was.
     readonly property Item widgetRoom: widgetArea
     // Where the pool puts the widget.
     readonly property Item widgetHolder: holder
-    // The section's layout sizes the slot by these, and lines slots up at
-    // their start across the bar rather than centering them.
-    // Handed to it as preferred sizes, since a layout left to read a size
-    // that drops from a fraction of a pixel to nothing keeps the old size,
-    // leaving a hole where a widget hid itself.
     implicitWidth: root.vertical ? widgetWidth : alongLength
     implicitHeight: root.vertical ? alongLength : widgetHeight
-    Layout.preferredWidth: implicitWidth
-    Layout.preferredHeight: implicitHeight
-    Layout.alignment: Qt.AlignLeft | Qt.AlignTop
     z: modulePointer.dragging ? 100 : 0
+
+    onImplicitWidthChanged: if (parent && typeof parent.relayout === "function") parent.relayout()
+    onImplicitHeightChanged: if (parent && typeof parent.relayout === "function") parent.relayout()
 
     Component.onCompleted: {
       if (pool) pool.claim(slot)
@@ -3408,8 +3458,16 @@ Item {
         height: slot.widgetHeight
         opacity: slot.shouldBreathe ? widgetArea.breathingOpacity : 1.0
 
-        // Herdr, omaplug, and the Omarchy overview icon paint their own aura.
-        layer.enabled: width > 0 && height > 0 && slot.moduleName !== "jankeesvw.herdr" && slot.moduleName !== "omaplug" && slot.moduleName !== "omarchy.menu" && slot.moduleName !== "ludde.menu"
+        // Self-glowing widgets (menu, workspaces, indicators) and nested tray
+        // widgets (already covered by omarchy.tray's aura) skip the slot layer
+        // so nothing gets double-layered or shadowed with black.
+        layer.enabled: width > 0 && height > 0
+          && slot.region !== "tray"
+          && slot.moduleName !== "omarchy.menu"
+          && slot.moduleName !== "ludde.menu"
+          && slot.moduleName !== "ludde.workspaces"
+          && slot.moduleName !== "omarchy.workspaces"
+          && slot.moduleName !== "ludde.indicators"
         layer.effect: Component {
           Item {
             id: effectRoot
@@ -3428,7 +3486,7 @@ Item {
               shadowScale: 1.0
               shadowVerticalOffset: slot.hasSemanticTint ? 0 : 1
               shadowHorizontalOffset: 0
-              shadowOpacity: 1.0
+              shadowOpacity: slot.hasSemanticTint ? 0.85 * slot.glowIntensity : 1.0
 
               Behavior on shadowColor {
                 ColorAnimation { duration: 150 }
@@ -3444,11 +3502,11 @@ Item {
               shadowColor: slot.hasSemanticTint
                 ? Qt.rgba(slot.semanticColor.r, slot.semanticColor.g, slot.semanticColor.b, 1.0)
                 : "transparent"
-              shadowBlur: 0.24
+              shadowBlur: 0.22
               shadowScale: 1.0
               shadowVerticalOffset: 0
               shadowHorizontalOffset: 0
-              shadowOpacity: 1.0
+              shadowOpacity: 0.90 * slot.glowIntensity
               visible: slot.hasSemanticTint
 
               Behavior on shadowColor {
@@ -3456,7 +3514,7 @@ Item {
               }
             }
 
-            // Pass 3: Dense saturated core halo directly hugging the white sign
+            // Pass 3: Tight core halo hugging the white glyph
             MultiEffect {
               anchors.fill: parent
               source: effectRoot.source
@@ -3469,53 +3527,11 @@ Item {
               shadowScale: 1.0
               shadowVerticalOffset: 0
               shadowHorizontalOffset: 0
-              shadowOpacity: 1.0
+              shadowOpacity: 0.95 * slot.glowIntensity
               visible: slot.hasSemanticTint
 
               Behavior on shadowColor {
                 ColorAnimation { duration: 150 }
-              }
-            }
-
-            // Passes 4-5: Weather's glyph is a single thin sign, so extra core/mid
-            // halo passes give it equal ink presence on the stroke without spreading to edges.
-            Loader {
-              anchors.fill: parent
-              active: slot.hasSemanticTint && slot.moduleName === "omarchy.weather"
-              sourceComponent: Item {
-                MultiEffect {
-                  anchors.fill: parent
-                  source: effectRoot.source
-                  autoPaddingEnabled: false
-                  shadowEnabled: true
-                  shadowColor: Qt.rgba(slot.semanticColor.r, slot.semanticColor.g, slot.semanticColor.b, 1.0)
-                  shadowBlur: 0.24
-                  shadowScale: 1.0
-                  shadowVerticalOffset: 0
-                  shadowHorizontalOffset: 0
-                  shadowOpacity: 1.0
-
-                  Behavior on shadowColor {
-                    ColorAnimation { duration: 150 }
-                  }
-                }
-
-                MultiEffect {
-                  anchors.fill: parent
-                  source: effectRoot.source
-                  autoPaddingEnabled: false
-                  shadowEnabled: true
-                  shadowColor: Qt.rgba(slot.semanticColor.r, slot.semanticColor.g, slot.semanticColor.b, 1.0)
-                  shadowBlur: 0.10
-                  shadowScale: 1.0
-                  shadowVerticalOffset: 0
-                  shadowHorizontalOffset: 0
-                  shadowOpacity: 1.0
-
-                  Behavior on shadowColor {
-                    ColorAnimation { duration: 150 }
-                  }
-                }
               }
             }
           }
