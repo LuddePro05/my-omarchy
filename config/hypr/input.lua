@@ -66,7 +66,11 @@ hl.config({
     workspace_swipe_distance = 350,
     workspace_swipe_forever = true,
     workspace_swipe_min_speed_to_force = 5,
-    workspace_swipe_cancel_ratio = 0.1
+    workspace_swipe_cancel_ratio = 0.1,
+    scrolling = {
+      move_snap_to_grid = true,
+      move_snap_cursor = true,
+    },
   }
 })
 
@@ -176,28 +180,9 @@ _G.toggle_fullscreen_inflate = toggle_fullscreen_inflate
 -- Three-finger vertical swipe switches workspaces up and down
 hl.gesture({ fingers = 3, direction = "vertical", scale = 1.1, action = "workspace" })
 
--- Three-finger horizontal swipe moves focus between windows with Chromebook-like physics:
--- sensitivity dynamically scales with the number of workspaces/windows so that a full
--- edge-to-edge swipe spans across the entire strip to the far right/left, with swipe
--- length and drag speed naturally increasing travel distance without overshooting.
-local stroke_dist_x = 0
-local stroke_steps_taken = 0
-local stroke_target_steps = 0
-local stroke_peak_speed = 0
-local stroke_direction = 0 -- 1 for right, -1 for left
-local stroke_anchor_left = 0
-local stroke_anchor_right = 0
-local last_step_time = 0
-local momentum_session = 0
-
--- Match Hyprland workspace swipe parameters (workspace_swipe_distance = 350, scale = 1.1)
-local SWIPE_DISTANCE = 318 -- 350 / 1.1
-local MIN_SPEED_TO_FORCE = 5 -- matches workspace_swipe_min_speed_to_force
-local CANCEL_RATIO = 0.1 -- matches workspace_swipe_cancel_ratio
-local COMMIT_THRESHOLD = SWIPE_DISTANCE * CANCEL_RATIO -- ~32px
-local NOISE_DEADZONE = 15
-local MIN_STEP_INTERVAL_MS = 75
-local MOMENTUM_INTERVAL_MS = 85
+-- Three-finger horizontal swipe smoothly tracks the scrolling tape 1:1,
+-- mimicking the native vertical workspace swipe gesture.
+hl.gesture({ fingers = 3, direction = "horizontal", scale = 1.1, action = "scroll_move" })
 
 local function get_window_is_fullscreen(win, mon_width)
   if not win then return false end
@@ -435,110 +420,6 @@ navigate_focus = function(dir)
   end
   resync_bar()
 end
-
-local function handle_stroke_end()
-  local dir = stroke_direction > 0 and "r" or "l"
-  local remaining_steps = stroke_target_steps - stroke_steps_taken
-
-  if remaining_steps > 0 and stroke_direction ~= 0 then
-    local session = momentum_session
-    local function run_momentum(remaining)
-      if remaining <= 0 then return end
-      hl.timer(function()
-        if session ~= momentum_session then return end
-        navigate_focus(dir)
-        run_momentum(remaining - 1)
-      end, { timeout = MOMENTUM_INTERVAL_MS, type = "oneshot" })
-    end
-    run_momentum(remaining_steps)
-  end
-
-  stroke_dist_x = 0
-  stroke_steps_taken = 0
-  stroke_target_steps = 0
-  stroke_peak_speed = 0
-  stroke_direction = 0
-  stroke_anchor_left = 0
-  stroke_anchor_right = 0
-  last_step_time = 0
-end
-
-hl.gesture({
-  fingers = 3,
-  direction = "horizontal",
-  action = {
-    start = function()
-      -- Cancel any active momentum from a previous flick
-      momentum_session = momentum_session + 1
-
-      stroke_dist_x = 0
-      stroke_steps_taken = 0
-      stroke_target_steps = 0
-      stroke_peak_speed = 0
-      stroke_direction = 0
-      last_step_time = 0
-
-      local info = get_layout_info()
-      stroke_anchor_left = info.steps_left
-      stroke_anchor_right = info.steps_right
-    end,
-    update = function(e)
-      if not (e and e.delta and e.delta.x) then return end
-      local dx = e.delta.x
-      local now = (e and e.time_ms) or (os.clock() * 1000)
-      local speed = math.abs(dx)
-
-      -- Decay peak speed gently over time so resting fingers return to 1:1 drag
-      stroke_peak_speed = math.max(speed, stroke_peak_speed * 0.92)
-
-      -- Turnaround detection: if user reverses direction, reset stroke accumulation and re-anchor
-      if (stroke_direction > 0 and dx < -2) or (stroke_direction < 0 and dx > 2) then
-        stroke_dist_x = 0
-        stroke_steps_taken = 0
-        stroke_target_steps = 0
-        stroke_peak_speed = speed
-        stroke_direction = dx > 0 and 1 or -1
-        local info = get_layout_info()
-        stroke_anchor_left = info.steps_left
-        stroke_anchor_right = info.steps_right
-      elseif stroke_direction == 0 and math.abs(dx) > 1 then
-        stroke_direction = dx > 0 and 1 or -1
-      end
-
-      stroke_dist_x = stroke_dist_x + dx
-      local abs_dist = math.abs(stroke_dist_x)
-
-      -- Ignore minor noise under deadzone
-      if abs_dist < NOISE_DEADZONE and stroke_peak_speed < MIN_SPEED_TO_FORCE then
-        return
-      end
-
-      -- Match Hyprland workspace swipe logic:
-      -- Commit step if distance exceeds cancel_ratio threshold (~32px) OR if speed exceeds min_speed_to_force (5)
-      local target_steps = 0
-      if abs_dist >= COMMIT_THRESHOLD or stroke_peak_speed >= MIN_SPEED_TO_FORCE then
-        target_steps = 1 + math.floor(math.max(0, abs_dist - COMMIT_THRESHOLD) / SWIPE_DISTANCE)
-      end
-
-      local max_available = (stroke_dist_x > 0) and stroke_anchor_right or stroke_anchor_left
-      target_steps = math.min(target_steps, max_available)
-      stroke_target_steps = target_steps
-
-      -- Fire steps during contact if target exceeds steps taken, paced at MIN_STEP_INTERVAL_MS
-      if target_steps > stroke_steps_taken and (now - last_step_time >= MIN_STEP_INTERVAL_MS) then
-        if stroke_dist_x > 0 then
-          navigate_focus("r")
-        else
-          navigate_focus("l")
-        end
-        stroke_steps_taken = stroke_steps_taken + 1
-        last_step_time = now
-      end
-    end,
-    finish = handle_stroke_end,
-    ["end"] = handle_stroke_end,
-  },
-})
 
 -- Dynamically manage persistent workspaces and auto-collapse empty middle workspaces:
 -- Workspace 1 can never disappear.

@@ -3326,6 +3326,20 @@ Item {
       when: slot.activeItem && "slotGlowColor" in slot.activeItem
     }
 
+    Binding {
+      target: slot.activeItem
+      property: "slotHovered"
+      value: slot.hovered
+      when: slot.activeItem && "slotHovered" in slot.activeItem
+    }
+
+    Binding {
+      target: slot.activeItem
+      property: "slotDragging"
+      value: !!root.barDragSource
+      when: slot.activeItem && "slotDragging" in slot.activeItem
+    }
+
     HoverHandler { id: moduleHover }
 
     // The widget at its own size. Lifted out by a drag, it folds away with
@@ -3360,10 +3374,8 @@ Item {
         height: slot.widgetHeight
         opacity: slot.shouldBreathe ? widgetArea.breathingOpacity : 1.0
 
-        // Herdr and omaplug paint their own aura around their glyph. Keeping the
-        // slot effect off lets their count badges sit outside that aura instead
-        // of glowing along with the whole widget.
-        layer.enabled: width > 0 && height > 0 && slot.moduleName !== "jankeesvw.herdr" && slot.moduleName !== "omaplug"
+        // Herdr, omaplug, and the Omarchy overview icon paint their own aura.
+        layer.enabled: width > 0 && height > 0 && slot.moduleName !== "jankeesvw.herdr" && slot.moduleName !== "omaplug" && slot.moduleName !== "omarchy.menu" && slot.moduleName !== "ludde.menu"
         layer.effect: Component {
           Item {
             id: effectRoot

@@ -10,7 +10,11 @@ BarWidget {
   moduleName: "omarchy.menu"
 
   property bool overviewOpen: false
-  property double lastHoverToggleMs: 0
+  property bool slotHovered: false
+  property bool slotDragging: false
+  property double lastToggleMs: 0
+  readonly property bool isHovered: slotHovered || hoverHandler.hovered || button.tooltipHovered
+  readonly property bool boostedGlow: overviewOpen || isHovered
   readonly property color glowColor: Qt.color("#c040ff")
 
   implicitWidth: button.implicitWidth
@@ -21,13 +25,22 @@ BarWidget {
     root.bar.run("hyprctl dispatch " + Util.shellQuote("hl.plugin.scrolloverview.overview(\"" + action + "\")"))
   }
 
-  function triggerHoverOverview() {
+  function toggleOverviewFromHover() {
     if (!root.bar) return
-    if (root.bar.barDragSource || root.bar.sessionLocked) return
+    if (root.slotDragging || root.bar.sessionLocked) return
     var now = Date.now()
-    if (now - root.lastHoverToggleMs < 400) return
-    root.lastHoverToggleMs = now
+    if (now - root.lastToggleMs < 450) return
+    root.lastToggleMs = now
     root.runOverview("toggle all")
+  }
+
+  onIsHoveredChanged: {
+    if (isHovered) {
+      if (root.slotDragging || (root.bar && root.bar.sessionLocked)) return
+      hoverTriggerTimer.restart()
+    } else {
+      hoverTriggerTimer.stop()
+    }
   }
 
   Connections {
@@ -40,23 +53,15 @@ BarWidget {
 
   Timer {
     id: hoverTriggerTimer
-    interval: 90
+    interval: 60
     repeat: false
     onTriggered: {
-      if (hoverHandler.hovered) root.triggerHoverOverview()
+      if (root.isHovered) root.toggleOverviewFromHover()
     }
   }
 
   HoverHandler {
     id: hoverHandler
-    onHoveredChanged: {
-      if (hovered) {
-        if (root.bar && (root.bar.barDragSource || root.bar.sessionLocked)) return
-        hoverTriggerTimer.restart()
-      } else {
-        hoverTriggerTimer.stop()
-      }
-    }
   }
 
   BarIconButton {
@@ -65,11 +70,13 @@ BarWidget {
     bar: root.bar
     text: "\ue900"
     fontFamily: "omarchy"
-    active: root.overviewOpen || hoverHandler.hovered
+    active: root.boostedGlow
     activeColor: "#ffffff"
-    foreground: Commons.Color.foreground
+    foreground: "#ffffff"
 
-    layer.enabled: root.overviewOpen || hoverHandler.hovered
+    // Persistent electric mauve glow matching the left edge of the workspace gradient;
+    // intensifies when hovered or while the overview is open.
+    layer.enabled: true
     layer.effect: Component {
       Item {
         id: omarchyGlowRoot
@@ -81,11 +88,14 @@ BarWidget {
           autoPaddingEnabled: false
           shadowEnabled: true
           shadowColor: root.glowColor
-          shadowBlur: 0.95
-          shadowScale: 1.12
+          shadowBlur: root.boostedGlow ? 0.95 : 0.72
+          shadowScale: root.boostedGlow ? 1.14 : 1.06
           shadowVerticalOffset: 0
           shadowHorizontalOffset: 0
-          shadowOpacity: 1.0
+          shadowOpacity: root.boostedGlow ? 1.0 : 0.65
+
+          Behavior on shadowOpacity { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
+          Behavior on shadowBlur { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
         }
 
         MultiEffect {
@@ -94,11 +104,13 @@ BarWidget {
           autoPaddingEnabled: false
           shadowEnabled: true
           shadowColor: root.glowColor
-          shadowBlur: 0.50
-          shadowScale: 1.06
+          shadowBlur: root.boostedGlow ? 0.50 : 0.36
+          shadowScale: root.boostedGlow ? 1.06 : 1.02
           shadowVerticalOffset: 0
           shadowHorizontalOffset: 0
-          shadowOpacity: 1.0
+          shadowOpacity: root.boostedGlow ? 1.0 : 0.80
+
+          Behavior on shadowOpacity { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
         }
 
         MultiEffect {
@@ -111,7 +123,9 @@ BarWidget {
           shadowScale: 1.0
           shadowVerticalOffset: 0
           shadowHorizontalOffset: 0
-          shadowOpacity: 1.0
+          shadowOpacity: root.boostedGlow ? 1.0 : 0.90
+
+          Behavior on shadowOpacity { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
         }
       }
     }
@@ -119,19 +133,15 @@ BarWidget {
     onPressed: function(mouseButton) {
       if (!root.bar) return
       hoverTriggerTimer.stop()
-      root.lastHoverToggleMs = Date.now()
-      if (mouseButton === Qt.MiddleButton) {
-        root.runOverview("toggle all")
+      root.lastToggleMs = Date.now()
+      if (mouseButton === Qt.RightButton) {
+        if (root.overviewOpen) root.runOverview("off")
+        if (!root.bar.shell || typeof root.bar.shell.toggle !== "function" || !root.bar.shell.toggle("omarchy.menu", JSON.stringify({ menu: "root" })))
+          root.bar.run("omarchy-shell shell toggle omarchy.menu '{\"menu\":\"root\"}'")
         return
       }
-      if (root.overviewOpen) {
-        root.runOverview("off")
-      }
-      if (mouseButton === Qt.RightButton) {
-        root.bar.run("xdg-terminal-exec")
-      } else if (!root.bar.shell || typeof root.bar.shell.toggle !== "function" || !root.bar.shell.toggle("omarchy.menu", JSON.stringify({ menu: "root" }))) {
-        root.bar.run("omarchy-shell shell toggle omarchy.menu '{\"menu\":\"root\"}'")
-      }
+      // Left-click (and middle-click) toggles the zoomed-out overview.
+      root.runOverview("toggle all")
     }
   }
 }

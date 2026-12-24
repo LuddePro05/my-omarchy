@@ -33,14 +33,11 @@ hl.config({
       layout = "vertical",
       cross_monitor_drag = true,
       submap_name = "scrolloverview",
-      wallpaper = 2,
+      wallpaper = 0,
       wallpaper_layer = "auto",
       blur = true,
       shadow = {
-        enabled = true,
-        range = 40,
-        render_power = 3,
-        color = "rgba(00000088)",
+        enabled = false,
       },
       input = {
         scroll_event_delay = 150,
