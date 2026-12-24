@@ -2431,24 +2431,27 @@ Item {
     implicitWidth: root.vertical ? root.barSize : (hasContent ? (contentSpan + pillPadding * 2) : 0)
     implicitHeight: root.vertical ? (hasContent ? (contentSpan + pillPadding * 2) : 0) : root.barSize
 
-    // Pill background surface matching the bar's color (subtly brighter), with drop shadow
+    // Pill background surface matching the bar's color (subtly brighter), with analytical shadow
+    RectangularShadow {
+      anchors.fill: centerPillSurface
+      offset.x: 0
+      offset.y: 2
+      radius: centerPillSurface.radius
+      blur: 10
+      color: Qt.rgba(0, 0, 0, 0.55)
+      z: -2
+      visible: centerPillSurface.visible
+    }
+
     Rectangle {
       id: centerPillSurface
-      x: root.vertical ? sections.contentX : (sections.contentX - sections.pillPadding)
-      y: root.vertical ? (sections.contentY - sections.pillPadding) : sections.contentY
-      width: root.vertical ? sections.pillHeight : (sections.contentSpan + sections.pillPadding * 2)
-      height: root.vertical ? (sections.contentSpan + sections.pillPadding * 2) : sections.pillHeight
+      x: root.vertical ? sections.contentX : Math.round(sections.contentX - sections.pillPadding)
+      y: root.vertical ? Math.round(sections.contentY - sections.pillPadding) : sections.contentY
+      width: root.vertical ? sections.pillHeight : Math.round(sections.contentSpan + sections.pillPadding * 2)
+      height: root.vertical ? Math.round(sections.contentSpan + sections.pillPadding * 2) : sections.pillHeight
       radius: root.vertical ? Math.round(width / 2) : Math.round(height / 2)
       color: root.pillBackground
       border.width: 0
-
-      layer.enabled: true
-      layer.effect: MultiEffect {
-        shadowEnabled: true
-        shadowColor: Qt.rgba(0, 0, 0, 0.65)
-        shadowBlur: 0.7
-        shadowVerticalOffset: 2
-      }
       z: -1
       visible: sections.hasContent
     }
@@ -2780,21 +2783,24 @@ Item {
     width: implicitWidth
     height: implicitHeight
 
-    // Pill background surface matching the bar's color (subtly brighter), with drop shadow
+    // Pill background surface matching the bar's color (subtly brighter), with analytical shadow
+    // (RectangularShadow avoids MultiEffect FBO reallocations and odd/even UV shifts during resize).
+    RectangularShadow {
+      anchors.fill: pillSurface
+      offset.x: 0
+      offset.y: 2
+      radius: pillSurface.radius
+      blur: 10
+      color: Qt.rgba(0, 0, 0, 0.55)
+      z: -1
+    }
+
     Rectangle {
       id: pillSurface
       anchors.fill: parent
       radius: root.vertical ? Math.round(width / 2) : Math.round(height / 2)
       color: root.pillBackground
       border.width: 0
-
-      layer.enabled: true
-      layer.effect: MultiEffect {
-        shadowEnabled: true
-        shadowColor: Qt.rgba(0, 0, 0, 0.65)
-        shadowBlur: 0.7
-        shadowVerticalOffset: 2
-      }
       z: 0
     }
 
@@ -3299,10 +3305,12 @@ Item {
     readonly property real widgetWidth: host ? host.widgetWidth : 0
     readonly property real widgetHeight: host ? host.widgetHeight : 0
     // Its length along the bar. The dragged widget keeps its place's share
-    // of the room: all of it until the room moves away.
+    // of the room: all of it until the room moves away. Round to whole pixels
+    // so fractional tray/drawer animations never introduce sub-pixel GridLayout
+    // jitter across sibling icons or the pill edge.
     readonly property real alongLength: dragSource
       ? (root.barDragLengths[root.barDragHome] || 0)
-      : (root.vertical ? widgetHeight : widgetWidth)
+      : Math.round(root.vertical ? widgetHeight : widgetWidth)
 
     // Where the dragged widget lands when it goes back where it was.
     readonly property Item widgetRoom: widgetArea
@@ -3382,10 +3390,20 @@ Item {
       }
 
       // Folding away under a drag, the slot keeps the widget centred, like
-      // the copy in the room it opens (DragSpacer).
+      // the copy in the room it opens (DragSpacer). Otherwise pin to fixedEdge
+      // so rounding alongLength never pulls a tray drawer's fixed hover edge.
       Item {
         id: holder
-        anchors.centerIn: parent
+        x: slot.dragSource
+          ? (widgetArea.width - width) / 2
+          : (root.vertical
+            ? Math.round((widgetArea.width - width) / 2)
+            : (slot.fixedEdge === "end" ? (widgetArea.width - width) : (slot.fixedEdge === "start" ? 0 : Math.round((widgetArea.width - width) / 2))))
+        y: slot.dragSource
+          ? (widgetArea.height - height) / 2
+          : (!root.vertical
+            ? Math.round((widgetArea.height - height) / 2)
+            : (slot.fixedEdge === "end" ? (widgetArea.height - height) : (slot.fixedEdge === "start" ? 0 : Math.round((widgetArea.height - height) / 2))))
         width: slot.widgetWidth
         height: slot.widgetHeight
         opacity: slot.shouldBreathe ? widgetArea.breathingOpacity : 1.0
