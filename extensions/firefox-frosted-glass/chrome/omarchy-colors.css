@@ -11,9 +11,11 @@
   --omarchy-selection: #45475a;
   --omarchy-selection-rgb: 69, 71, 90;
   --omarchy-muted: #585b70;
+  --omarchy-muted-rgb: 88, 91, 112;
   --omarchy-fg: #cdd6f4;
   --omarchy-fg-rgb: 205, 214, 244;
   --omarchy-fg-dim: #bac2de;
+  --omarchy-fg-dim-rgb: 186, 194, 222;
   --omarchy-accent: #89b4fa;
   --omarchy-accent-rgb: 137, 180, 250;
   --omarchy-mauve: #cba6f7;
@@ -23,10 +25,4 @@
   --omarchy-red: #f38ba8;
   --omarchy-green: #a6e3a1;
   --omarchy-yellow: #f9e2af;
-  --omarchy-neon-mauve: #c040ff;
-  --omarchy-neon-mauve-rgb: 192, 64, 255;
-  --omarchy-neon-sapphire: #00a8ff;
-  --omarchy-neon-sapphire-rgb: 0, 168, 255;
-  --omarchy-neon-cyan: #00e5ff;
-  --omarchy-neon-cyan-rgb: 0, 229, 255;
 }

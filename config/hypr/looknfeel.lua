@@ -224,14 +224,14 @@ hl.window_rule({
   opacity = "0.88 0.82 1.0",
 })
 
--- Firefox / Zen frosted glass transparency (pronounced frosted glass on websites & chrome, solid in fullscreen and PiP)
+-- Firefox / Zen frosted glass transparency (even frosted glass across chrome & content, solid in fullscreen and PiP)
 hl.window_rule({
   match = { class = "([fF]irefox|org\\.mozilla\\.firefox|zen|librewolf)" },
-  opacity = "0.80 0.74 1.0",
+  opacity = "0.82 0.76 1.0",
 })
 hl.window_rule({
   match = { initial_class = "([fF]irefox|org\\.mozilla\\.firefox|zen|librewolf)" },
-  opacity = "0.80 0.74 1.0",
+  opacity = "0.82 0.76 1.0",
 })
 hl.window_rule({
   match = { class = "([fF]irefox|org\\.mozilla\\.firefox|zen|librewolf)", title = "(Picture.?in.?[Pp]icture)" },

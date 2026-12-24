@@ -1,128 +1,128 @@
 @import url("omarchy-colors.css");
 
 /* ==========================================================================
-   Omarchy Frosted Glass & Cyber-Neon Theme for Firefox 160+
-   Matches Catppuccin Mocha + ludde.bar / ludde.menu / ludde.osd / Hyprland blur
+   Omarchy Unified Frosted Glass Theme for Firefox 160+
+   Even transparency via Hyprland compositor blur over a unified OS surface
+   so the desktop wallpaper's rainbow hue shines through naturally.
    ========================================================================== */
 
 :root,
 :host {
-  /* Firefox 160+ Design System & Theme Tokens (overrides native GTK gray-slate) */
-  --lwt-accent-color: rgba(var(--omarchy-bg-dark-rgb), 0.78) !important;
-  --lwt-accent-color-inactive: rgba(var(--omarchy-bg-darker-rgb), 0.72) !important;
+  /* Unified OS Base Surface (matches VS Code, Chromium, and Omarchy theme) */
+  --lwt-accent-color: var(--omarchy-bg) !important;
+  --lwt-accent-color-inactive: var(--omarchy-bg) !important;
   --lwt-text-color: var(--omarchy-fg) !important;
 
-  --toolbox-background-color: rgba(var(--omarchy-bg-dark-rgb), 0.76) !important;
-  --toolbox-background-color-inactive: rgba(var(--omarchy-bg-darker-rgb), 0.70) !important;
+  --toolbox-background-color: var(--omarchy-bg) !important;
+  --toolbox-background-color-inactive: var(--omarchy-bg) !important;
   --toolbox-text-color: var(--omarchy-fg) !important;
   --toolbox-text-color-current: var(--omarchy-fg) !important;
   --toolbox-text-color-inactive: var(--omarchy-fg-dim) !important;
-  --toolbox-bgcolor: rgba(var(--omarchy-bg-dark-rgb), 0.76) !important;
-  --toolbox-bgcolor-inactive: rgba(var(--omarchy-bg-darker-rgb), 0.70) !important;
+  --toolbox-bgcolor: var(--omarchy-bg) !important;
+  --toolbox-bgcolor-inactive: var(--omarchy-bg) !important;
   --toolbox-textcolor: var(--omarchy-fg) !important;
   --toolbox-textcolor-inactive: var(--omarchy-fg-dim) !important;
 
-  --toolbar-background-color: rgba(var(--omarchy-bg-dark-rgb), 0.76) !important;
-  --toolbar-bgcolor: rgba(var(--omarchy-bg-dark-rgb), 0.76) !important;
+  --toolbar-background-color: var(--omarchy-bg) !important;
+  --toolbar-bgcolor: var(--omarchy-bg) !important;
   --toolbar-text-color: var(--omarchy-fg) !important;
   --toolbar-color: var(--omarchy-fg) !important;
 
-  --chrome-content-separator-color: rgba(var(--omarchy-neon-mauve-rgb), 0.20) !important;
-  --tabpanel-background-color: transparent !important;
+  --chrome-content-separator-color: rgba(var(--omarchy-fg-rgb), 0.06) !important;
+  --tabpanel-background-color: var(--omarchy-bg) !important;
 
-  /* Sidebar & Vertical Tabs Tokens */
-  --sidebar-background-color: rgba(var(--omarchy-bg-darker-rgb), 0.74) !important;
+  /* Sidebar & Vertical Tabs (identical base surface for seamless glass) */
+  --sidebar-background-color: var(--omarchy-bg) !important;
   --sidebar-text-color: var(--omarchy-fg) !important;
-  --sidebar-border-color: rgba(var(--omarchy-neon-mauve-rgb), 0.18) !important;
-  --lwt-sidebar-background-color: rgba(var(--omarchy-bg-darker-rgb), 0.74) !important;
+  --sidebar-border-color: rgba(var(--omarchy-fg-rgb), 0.06) !important;
+  --lwt-sidebar-background-color: var(--omarchy-bg) !important;
   --lwt-sidebar-text-color: var(--omarchy-fg) !important;
-  --background-color-canvas: rgba(var(--omarchy-bg-darker-rgb), 0.74) !important;
-  --background-color-box: rgba(var(--omarchy-bg-dark-rgb), 0.78) !important;
+  --background-color-canvas: var(--omarchy-bg) !important;
+  --background-color-box: var(--omarchy-bg-dark) !important;
 
   /* Tab Tokens */
   --tab-background-color: transparent !important;
-  --tab-background-color-hover: rgba(var(--omarchy-neon-mauve-rgb), 0.12) !important;
-  --tab-background-color-selected: rgba(var(--omarchy-bg-light-rgb), 0.68) !important;
-  --tab-selected-bgcolor: rgba(var(--omarchy-bg-light-rgb), 0.68) !important;
+  --tab-background-color-hover: rgba(var(--omarchy-fg-rgb), 0.06) !important;
+  --tab-background-color-selected: color-mix(in srgb, var(--omarchy-bg-light) 68%, var(--omarchy-bg)) !important;
+  --tab-selected-bgcolor: color-mix(in srgb, var(--omarchy-bg-light) 68%, var(--omarchy-bg)) !important;
   --tab-text-color: var(--omarchy-fg-dim) !important;
   --tab-text-color-hover: var(--omarchy-fg) !important;
-  --tab-text-color-selected: #ffffff !important;
+  --tab-text-color-selected: var(--omarchy-fg) !important;
   --tab-border-radius: 8px !important;
 
   /* Toolbar Button Tokens */
-  --toolbarbutton-hover-background: rgba(var(--omarchy-neon-mauve-rgb), 0.14) !important;
-  --toolbarbutton-active-background: rgba(var(--omarchy-neon-sapphire-rgb), 0.22) !important;
+  --toolbarbutton-hover-background: rgba(var(--omarchy-fg-rgb), 0.07) !important;
+  --toolbarbutton-active-background: rgba(var(--omarchy-fg-rgb), 0.12) !important;
   --toolbarbutton-icon-fill: var(--omarchy-fg) !important;
-  --button-background-color: rgba(var(--omarchy-bg-light-rgb), 0.45) !important;
-  --button-background-color-hover: rgba(var(--omarchy-neon-mauve-rgb), 0.16) !important;
-  --button-background-color-active: rgba(var(--omarchy-neon-sapphire-rgb), 0.24) !important;
+  --button-background-color: rgba(var(--omarchy-fg-rgb), 0.06) !important;
+  --button-background-color-hover: rgba(var(--omarchy-fg-rgb), 0.10) !important;
+  --button-background-color-active: rgba(var(--omarchy-fg-rgb), 0.15) !important;
 
-  /* URL Bar & Search Field Tokens (kills the gray native GTK color) */
-  --toolbar-field-background-color: rgba(var(--omarchy-bg-darker-rgb), 0.76) !important;
-  --toolbar-field-background-color-focus: rgba(var(--omarchy-bg-darker-rgb), 0.94) !important;
-  --toolbar-field-focus-background-color: rgba(var(--omarchy-bg-darker-rgb), 0.94) !important;
+  /* URL Bar & Search Field Tokens */
+  --toolbar-field-background-color: color-mix(in srgb, var(--omarchy-bg-dark) 82%, var(--omarchy-bg)) !important;
+  --toolbar-field-background-color-focus: var(--omarchy-bg-dark) !important;
+  --toolbar-field-focus-background-color: var(--omarchy-bg-dark) !important;
   --toolbar-field-color: var(--omarchy-fg) !important;
   --toolbar-field-text-color: var(--omarchy-fg) !important;
-  --toolbar-field-text-color-focus: #ffffff !important;
-  --toolbar-field-focus-color: #ffffff !important;
-  --toolbar-field-border-color: rgba(var(--omarchy-neon-mauve-rgb), 0.20) !important;
-  --toolbar-field-border-color-focus: rgba(var(--omarchy-neon-sapphire-rgb), 0.70) !important;
-  --toolbar-field-focus-border-color: rgba(var(--omarchy-neon-sapphire-rgb), 0.70) !important;
+  --toolbar-field-text-color-focus: var(--omarchy-fg) !important;
+  --toolbar-field-focus-color: var(--omarchy-fg) !important;
+  --toolbar-field-border-color: rgba(var(--omarchy-fg-rgb), 0.08) !important;
+  --toolbar-field-border-color-focus: rgba(var(--omarchy-accent-rgb), 0.45) !important;
+  --toolbar-field-focus-border-color: rgba(var(--omarchy-accent-rgb), 0.45) !important;
 
-  --urlbar-background-color: rgba(var(--omarchy-bg-darker-rgb), 0.76) !important;
-  --urlbar-background-color-focus: rgba(var(--omarchy-bg-darker-rgb), 0.94) !important;
-  --urlbar-box-bgcolor: rgba(var(--omarchy-bg-light-rgb), 0.55) !important;
-  --urlbar-box-background-color: rgba(var(--omarchy-bg-light-rgb), 0.55) !important;
-  --urlbar-box-background-color-hover: rgba(var(--omarchy-neon-mauve-rgb), 0.20) !important;
-  --urlbar-box-background-color-active: rgba(var(--omarchy-neon-sapphire-rgb), 0.28) !important;
+  --urlbar-background-color: color-mix(in srgb, var(--omarchy-bg-dark) 82%, var(--omarchy-bg)) !important;
+  --urlbar-background-color-focus: var(--omarchy-bg-dark) !important;
+  --urlbar-box-bgcolor: rgba(var(--omarchy-fg-rgb), 0.07) !important;
+  --urlbar-box-background-color: rgba(var(--omarchy-fg-rgb), 0.07) !important;
+  --urlbar-box-background-color-hover: rgba(var(--omarchy-fg-rgb), 0.12) !important;
+  --urlbar-box-background-color-active: rgba(var(--omarchy-accent-rgb), 0.16) !important;
   --urlbar-box-text-color: var(--omarchy-fg) !important;
   --urlbar-border-radius: 10px !important;
 
-  --urlbarview-background-color-selected: rgba(var(--omarchy-neon-mauve-rgb), 0.16) !important;
-  --urlbarview-background-color-hover: rgba(var(--omarchy-neon-mauve-rgb), 0.12) !important;
+  --urlbarview-background-color-hover: rgba(var(--omarchy-fg-rgb), 0.06) !important;
+  --urlbarview-background-color-selected: rgba(var(--omarchy-accent-rgb), 0.14) !important;
 
   /* Popups & Arrow Panels */
-  --arrowpanel-background: rgba(var(--omarchy-bg-darker-rgb), 0.92) !important;
-  --arrowpanel-border-color: rgba(var(--omarchy-neon-mauve-rgb), 0.30) !important;
+  --arrowpanel-background: var(--omarchy-bg-dark) !important;
+  --arrowpanel-border-color: rgba(var(--omarchy-fg-rgb), 0.10) !important;
   --arrowpanel-color: var(--omarchy-fg) !important;
-  --arrowpanel-dimmed: rgba(var(--omarchy-neon-mauve-rgb), 0.10) !important;
-  --arrowpanel-dimmed-further: rgba(var(--omarchy-neon-mauve-rgb), 0.18) !important;
+  --arrowpanel-dimmed: rgba(var(--omarchy-fg-rgb), 0.06) !important;
+  --arrowpanel-dimmed-further: rgba(var(--omarchy-fg-rgb), 0.11) !important;
 
-  --focus-outline-color: var(--omarchy-neon-sapphire) !important;
+  --focus-outline-color: rgba(var(--omarchy-accent-rgb), 0.55) !important;
 }
 
-/* --- Transparent Window & Shell Foundation -------------------------------- */
+/* --- Unified Window & Shell Foundation ------------------------------------ */
+/* Single uniform base color everywhere so Hyprland blurs the entire window   */
+/* evenly with zero double-blending or patchy opacity transitions.            */
 :root,
-#main-window,
-window#main-window,
+#main-window:not([inFullscreen]),
+window#main-window:not([inFullscreen]),
+#tabbrowser-tabpanels {
+  background-color: var(--omarchy-bg) !important;
+  background-image: none !important;
+}
+
 #navigator-toolbox-background,
 #browser,
 #tabbrowser-tabbox,
-#tabbrowser-tabpanels,
 .browserStack,
 .browserContainer {
   background-color: transparent !important;
   background-image: none !important;
 }
 
-#main-window:not([inFullscreen]) {
-  background-color: rgba(var(--omarchy-bg-rgb), 0.24) !important;
-}
-
 /* --- Top Toolbox & Nav Bar ------------------------------------------------ */
 #navigator-toolbox {
-  background: linear-gradient(
-    180deg,
-    rgba(var(--omarchy-bg-darker-rgb), 0.82) 0%,
-    rgba(var(--omarchy-bg-dark-rgb), 0.74) 100%
-  ) !important;
-  border-bottom: 1px solid rgba(var(--omarchy-neon-mauve-rgb), 0.20) !important;
-  box-shadow: inset 0 1px 0 rgba(var(--omarchy-neon-sapphire-rgb), 0.22) !important;
+  background-color: var(--omarchy-bg) !important;
+  background-image: none !important;
+  border-bottom: 1px solid rgba(var(--omarchy-fg-rgb), 0.06) !important;
+  box-shadow: none !important;
 }
 
 #navigator-toolbox:-moz-window-inactive {
-  background: rgba(var(--omarchy-bg-darker-rgb), 0.68) !important;
-  border-bottom-color: rgba(var(--omarchy-fg-rgb), 0.08) !important;
+  background-color: var(--omarchy-bg) !important;
+  border-bottom-color: rgba(var(--omarchy-fg-rgb), 0.05) !important;
   box-shadow: none !important;
 }
 
@@ -141,7 +141,7 @@ window#main-window,
 }
 
 #PersonalToolbar {
-  border-top: 1px solid rgba(var(--omarchy-neon-mauve-rgb), 0.10) !important;
+  border-top: 1px solid rgba(var(--omarchy-fg-rgb), 0.05) !important;
   padding-block: 2px !important;
   color: var(--omarchy-fg-dim) !important;
 }
@@ -150,20 +150,20 @@ window#main-window,
 toolbarbutton.toolbarbutton-1 > .toolbarbutton-icon,
 toolbarbutton.toolbarbutton-1 > .toolbarbutton-badge-stack {
   border-radius: 8px !important;
-  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 150ms ease !important;
+  transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 140ms ease !important;
 }
 
 toolbarbutton.toolbarbutton-1:hover:not([disabled]) > .toolbarbutton-icon,
 toolbarbutton.toolbarbutton-1:hover:not([disabled]) > .toolbarbutton-badge-stack {
-  background-color: rgba(var(--omarchy-neon-mauve-rgb), 0.15) !important;
+  background-color: rgba(var(--omarchy-fg-rgb), 0.07) !important;
 }
 
 toolbarbutton.toolbarbutton-1[open="true"] > .toolbarbutton-icon,
 toolbarbutton.toolbarbutton-1[open="true"] > .toolbarbutton-badge-stack,
 toolbarbutton.toolbarbutton-1[checked="true"] > .toolbarbutton-icon {
-  background-color: rgba(var(--omarchy-neon-mauve-rgb), 0.22) !important;
-  box-shadow: 0 0 0 1px rgba(var(--omarchy-neon-mauve-rgb), 0.42) !important;
+  background-color: rgba(var(--omarchy-fg-rgb), 0.12) !important;
+  box-shadow: inset 0 0 0 1px rgba(var(--omarchy-fg-rgb), 0.10) !important;
 }
 
 /* --- URL Bar (.urlbar-background in Firefox 160+) ------------------------- */
@@ -177,35 +177,29 @@ toolbarbutton.toolbarbutton-1[checked="true"] > .toolbarbutton-icon {
 
 #urlbar > .urlbar-background,
 #urlbar-background {
-  background-color: rgba(var(--omarchy-bg-darker-rgb), 0.78) !important;
-  background-image: linear-gradient(
-    90deg,
-    rgba(var(--omarchy-neon-mauve-rgb), 0.06) 0%,
-    rgba(var(--omarchy-neon-sapphire-rgb), 0.05) 100%
-  ) !important;
-  border: 1px solid rgba(var(--omarchy-neon-mauve-rgb), 0.22) !important;
+  background-color: color-mix(in srgb, var(--omarchy-bg-dark) 82%, var(--omarchy-bg)) !important;
+  background-image: none !important;
+  border: 1px solid rgba(var(--omarchy-fg-rgb), 0.08) !important;
   border-radius: 10px !important;
-  box-shadow: inset 0 1px 0 rgba(var(--omarchy-fg-rgb), 0.05) !important;
-  transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+  box-shadow: none !important;
+  transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
 #urlbar:hover:not([focused="true"]) > .urlbar-background,
 #urlbar:hover:not([focused="true"]) > #urlbar-background {
-  background-color: rgba(var(--omarchy-bg-darker-rgb), 0.88) !important;
-  border-color: rgba(var(--omarchy-neon-mauve-rgb), 0.40) !important;
+  background-color: var(--omarchy-bg-dark) !important;
+  border-color: rgba(var(--omarchy-fg-rgb), 0.14) !important;
 }
 
 #urlbar[focused="true"] > .urlbar-background,
 #urlbar[open] > .urlbar-background,
 #urlbar[focused="true"] > #urlbar-background,
 #urlbar[open] > #urlbar-background {
-  background-color: rgba(var(--omarchy-bg-darker-rgb), 0.94) !important;
-  border-color: rgba(var(--omarchy-neon-sapphire-rgb), 0.72) !important;
-  box-shadow: 0 0 0 1px rgba(var(--omarchy-neon-mauve-rgb), 0.28),
-              0 0 14px rgba(var(--omarchy-neon-sapphire-rgb), 0.28),
-              0 10px 28px rgba(0, 0, 0, 0.55) !important;
+  background-color: var(--omarchy-bg-dark) !important;
+  border-color: rgba(var(--omarchy-accent-rgb), 0.45) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36) !important;
 }
 
 #urlbar[open] > .urlbar-background,
@@ -219,7 +213,7 @@ toolbarbutton.toolbarbutton-1[checked="true"] > .toolbarbutton-icon {
 
 #urlbar-input::placeholder {
   color: var(--omarchy-fg-dim) !important;
-  opacity: 0.75 !important;
+  opacity: 0.70 !important;
 }
 
 .urlbarView {
@@ -227,7 +221,7 @@ toolbarbutton.toolbarbutton-1[checked="true"] > .toolbarbutton-icon {
 }
 
 .urlbarView-body-inner {
-  border-top: 1px solid rgba(var(--omarchy-neon-mauve-rgb), 0.22) !important;
+  border-top: 1px solid rgba(var(--omarchy-fg-rgb), 0.08) !important;
 }
 
 .urlbarView-row {
@@ -237,14 +231,17 @@ toolbarbutton.toolbarbutton-1[checked="true"] > .toolbarbutton-icon {
   transition: background-color 120ms ease, border-color 120ms ease !important;
 }
 
-.urlbarView-row[selected],
-.urlbarView-row:hover {
-  background-color: rgba(var(--omarchy-neon-mauve-rgb), 0.16) !important;
-  border-color: rgba(var(--omarchy-neon-mauve-rgb), 0.45) !important;
+.urlbarView-row:hover:not([selected]) {
+  background-color: rgba(var(--omarchy-fg-rgb), 0.06) !important;
+}
+
+.urlbarView-row[selected] {
+  background-color: rgba(var(--omarchy-accent-rgb), 0.14) !important;
+  border-color: rgba(var(--omarchy-accent-rgb), 0.24) !important;
 }
 
 .urlbarView-row[selected] .urlbarView-title {
-  color: #ffffff !important;
+  color: var(--omarchy-fg) !important;
 }
 
 .urlbarView-url {
@@ -254,27 +251,30 @@ toolbarbutton.toolbarbutton-1[checked="true"] > .toolbarbutton-icon {
 /* --- Native Vertical Tabs & Sidebar --------------------------------------- */
 #sidebar-main,
 sidebar-main {
-  background: linear-gradient(
-    180deg,
-    rgba(var(--omarchy-bg-dark-rgb), 0.76) 0%,
-    rgba(var(--omarchy-bg-darker-rgb), 0.78) 100%
-  ) !important;
-  border-inline-end: 1px solid rgba(var(--omarchy-neon-mauve-rgb), 0.18) !important;
-  box-shadow: 4px 0 20px rgba(0, 0, 0, 0.26) !important;
+  background-color: var(--omarchy-bg) !important;
+  background-image: none !important;
+  border-inline-end: 1px solid rgba(var(--omarchy-fg-rgb), 0.06) !important;
+  box-shadow: none !important;
+}
+
+/* Gentle elevation only when expand-on-hover sidebar floats over content */
+#sidebar-main[sidebar-launcher-expanded],
+#sidebar-main[expanded] {
+  box-shadow: 6px 0 22px rgba(0, 0, 0, 0.28) !important;
 }
 
 #sidebar-box {
-  background-color: rgba(var(--omarchy-bg-darker-rgb), 0.80) !important;
-  border-inline-end: 1px solid rgba(var(--omarchy-neon-mauve-rgb), 0.18) !important;
+  background-color: var(--omarchy-bg) !important;
+  border-inline-end: 1px solid rgba(var(--omarchy-fg-rgb), 0.06) !important;
 }
 
 #sidebar-header {
   background-color: transparent !important;
-  border-bottom: 1px solid rgba(var(--omarchy-neon-mauve-rgb), 0.14) !important;
+  border-bottom: 1px solid rgba(var(--omarchy-fg-rgb), 0.06) !important;
 }
 
 #sidebar-splitter {
-  background-color: rgba(var(--omarchy-neon-mauve-rgb), 0.16) !important;
+  background-color: transparent !important;
   border: none !important;
   width: 2px !important;
 }
@@ -290,27 +290,20 @@ sidebar-main {
   border: 1px solid transparent !important;
   background-color: transparent !important;
   background-image: none !important;
-  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 150ms ease,
-              box-shadow 150ms ease !important;
+  box-shadow: none !important;
+  transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 140ms ease !important;
 }
 
 #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:hover > .tab-stack > .tab-background:not([selected]) {
-  background-color: rgba(var(--omarchy-neon-mauve-rgb), 0.12) !important;
-  border-color: rgba(var(--omarchy-neon-mauve-rgb), 0.24) !important;
+  background-color: rgba(var(--omarchy-fg-rgb), 0.06) !important;
 }
 
 #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab[selected] > .tab-stack > .tab-background {
-  background-color: rgba(var(--omarchy-bg-light-rgb), 0.65) !important;
-  background-image: linear-gradient(
-    90deg,
-    rgba(var(--omarchy-neon-sapphire-rgb), 0.28) 0%,
-    rgba(var(--omarchy-neon-mauve-rgb), 0.18) 60%,
-    rgba(var(--omarchy-bg-light-rgb), 0.45) 100%
-  ) !important;
-  border-color: rgba(var(--omarchy-neon-sapphire-rgb), 0.50) !important;
-  box-shadow: inset 2px 0 0 var(--omarchy-neon-cyan),
-              0 0 12px rgba(var(--omarchy-neon-sapphire-rgb), 0.18) !important;
+  background-color: color-mix(in srgb, var(--omarchy-bg-light) 68%, var(--omarchy-bg)) !important;
+  background-image: none !important;
+  border-color: rgba(var(--omarchy-fg-rgb), 0.09) !important;
+  box-shadow: inset 2px 0 0 rgba(var(--omarchy-accent-rgb), 0.65) !important;
 }
 
 /* Horizontal Tab Strip */
@@ -319,25 +312,20 @@ sidebar-main {
   border: 1px solid transparent !important;
   background-color: transparent !important;
   background-image: none !important;
+  box-shadow: none !important;
   margin-block: 3px !important;
-  transition: background-color 150ms ease, border-color 150ms ease !important;
+  transition: background-color 140ms ease, border-color 140ms ease !important;
 }
 
 #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:hover > .tab-stack > .tab-background:not([selected]) {
-  background-color: rgba(var(--omarchy-neon-mauve-rgb), 0.12) !important;
-  border-color: rgba(var(--omarchy-neon-mauve-rgb), 0.22) !important;
+  background-color: rgba(var(--omarchy-fg-rgb), 0.06) !important;
 }
 
 #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab[selected] > .tab-stack > .tab-background {
-  background-color: rgba(var(--omarchy-bg-light-rgb), 0.68) !important;
-  background-image: linear-gradient(
-    180deg,
-    rgba(var(--omarchy-neon-sapphire-rgb), 0.26) 0%,
-    rgba(var(--omarchy-neon-mauve-rgb), 0.14) 100%
-  ) !important;
-  border-color: rgba(var(--omarchy-neon-sapphire-rgb), 0.48) !important;
-  box-shadow: inset 0 2px 0 var(--omarchy-neon-cyan),
-              0 2px 10px rgba(var(--omarchy-neon-sapphire-rgb), 0.16) !important;
+  background-color: color-mix(in srgb, var(--omarchy-bg-light) 68%, var(--omarchy-bg)) !important;
+  background-image: none !important;
+  border-color: rgba(var(--omarchy-fg-rgb), 0.09) !important;
+  box-shadow: inset 0 2px 0 rgba(var(--omarchy-accent-rgb), 0.65) !important;
 }
 
 .tab-label {
@@ -345,8 +333,8 @@ sidebar-main {
 }
 
 .tabbrowser-tab[selected] .tab-label {
-  color: #ffffff !important;
-  font-weight: 600 !important;
+  color: var(--omarchy-fg) !important;
+  font-weight: 550 !important;
 }
 
 .tabbrowser-tab:not(:hover) .tab-close-button {
@@ -355,15 +343,15 @@ sidebar-main {
 }
 
 .tabbrowser-tab:hover .tab-close-button {
-  opacity: 0.85 !important;
+  opacity: 0.80 !important;
 }
 
 /* --- Popups, Context Menus, Findbar & Status Pill ------------------------- */
 menupopup,
 panel[type="arrow"] {
-  --panel-background: rgba(var(--omarchy-bg-darker-rgb), 0.92) !important;
-  --panel-border-color: rgba(var(--omarchy-neon-mauve-rgb), 0.34) !important;
-  --panel-border-radius: 12px !important;
+  --panel-background: var(--omarchy-bg-dark) !important;
+  --panel-border-color: rgba(var(--omarchy-fg-rgb), 0.10) !important;
+  --panel-border-radius: 10px !important;
   --panel-color: var(--omarchy-fg) !important;
 }
 
@@ -375,20 +363,20 @@ menupopup menu {
 
 menupopup menuitem[_moz-menuactive="true"],
 menupopup menu[_moz-menuactive="true"] {
-  background-color: rgba(var(--omarchy-neon-mauve-rgb), 0.18) !important;
-  color: #ffffff !important;
+  background-color: rgba(var(--omarchy-fg-rgb), 0.09) !important;
+  color: var(--omarchy-fg) !important;
 }
 
 findbar {
-  background-color: rgba(var(--omarchy-bg-dark-rgb), 0.86) !important;
-  border-top: 1px solid rgba(var(--omarchy-neon-mauve-rgb), 0.22) !important;
+  background-color: var(--omarchy-bg) !important;
+  border-top: 1px solid rgba(var(--omarchy-fg-rgb), 0.07) !important;
   color: var(--omarchy-fg) !important;
 }
 
 #statuspanel-label {
-  background-color: rgba(var(--omarchy-bg-darker-rgb), 0.90) !important;
+  background-color: var(--omarchy-bg-dark) !important;
   color: var(--omarchy-fg) !important;
-  border: 1px solid rgba(var(--omarchy-neon-mauve-rgb), 0.30) !important;
+  border: 1px solid rgba(var(--omarchy-fg-rgb), 0.10) !important;
   border-radius: 8px !important;
   margin: 4px !important;
   padding: 4px 10px !important;
