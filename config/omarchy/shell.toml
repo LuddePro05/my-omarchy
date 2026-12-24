@@ -25,23 +25,25 @@ border-width              = 1
 border-alpha              = 0.65
 scrim-alpha               = 0.15
 selected-background-alpha = 0.12
-selected-border           = "#c040ff #00a8ff 45deg"
+selected-border           = "#c040ff"
 selected-border-width     = 1
 selected-border-alpha     = 0.85
 selected-text             = "#c040ff"
 
 [controls]
 normal-border-alpha       = 0.35
-hover-cursor-border       = "#c040ff #00a8ff 45deg"
+# Solid colors keep BorderSurface on Qt's native Rectangle.border fast path
+# instead of creating/destroying Shape.CurveRenderer overlays on every hover.
+hover-cursor-border       = "#9b6dff"
 hover-cursor-border-width = 1
-hover-cursor-border-alpha = 0.60
+hover-cursor-border-alpha = 0.65
 hover-cursor-fill-alpha   = 0.12
-selected-border           = "#c040ff #00a8ff 45deg"
+selected-border           = "#c040ff"
 selected-border-width     = 1
 selected-border-alpha     = 0.85
 selected-fill-alpha       = 0.22
 
 [tooltip]
-border           = "#c040ff #00a8ff 45deg"
+border           = "#9b6dff"
 border-width     = 1
 border-alpha     = 0.85

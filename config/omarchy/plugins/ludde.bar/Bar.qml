@@ -3309,8 +3309,11 @@ Item {
 
       property real breathingOpacity: 1.0
 
+      // Continuous infinite 60fps opacity loops on MultiEffect-layered bar
+      // icons keep QSGRenderThread and Hyprland's 4K bar blur pegged at idle,
+      // saturating the iGPU before popups even open.
       SequentialAnimation on breathingOpacity {
-        running: slot.shouldBreathe
+        running: false
         loops: Animation.Infinite
         NumberAnimation { to: 0.65; duration: 1250; easing.type: Easing.InOutSine }
         NumberAnimation { to: 1.0; duration: 1250; easing.type: Easing.InOutSine }

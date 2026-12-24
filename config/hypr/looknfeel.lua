@@ -81,7 +81,7 @@ hl.config({
 
     shadow = {
       enabled = true,
-      range = 25,
+      range = 18,
       render_power = 3,
       color = "rgba(00000077)",
       color_inactive = "rgba(00000000)",
@@ -89,18 +89,18 @@ hl.config({
 
     blur = {
       enabled = true,
-      size = 8,
-      passes = 3,
+      size = 5,
+      passes = 2,
       new_optimizations = true,
       ignore_opacity = true,
       xray = false,
-      noise = 0.015,
+      noise = 0.01,
       contrast = 1.05,
       brightness = 0.85,
       vibrancy = 0.38,
       vibrancy_darkness = 0.0,
       popups = true,
-      special = true,
+      special = false,
     },
   },
 })
