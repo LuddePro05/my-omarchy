@@ -387,10 +387,7 @@ Item {
         return String(requestedId || "") === String(moduleName || "")
           ? root.moduleWidgets(moduleName) : []
       },
-      _run: function(command) { root.run(command) },
-      _setCenterHoverRevealSuppressed: function(value) {
-        root.centerHoverRevealSuppressed = !!value
-      }
+      _run: function(command) { root.run(command) }
     })
     if (!api) return null
     root.bindPluginBarApi(api)
@@ -3412,6 +3409,15 @@ Item {
       property: "slotDragging"
       value: !!root.barDragSource
       when: slot.activeItem && "slotDragging" in slot.activeItem
+    }
+
+    // Opt-in bar-hover indicator peek for cloned indicator widgets (Omarchy 4.6
+    // dropped centerSectionRevealHeld from PluginBarApi).
+    Binding {
+      target: slot.activeItem
+      property: "barHoverReveal"
+      value: root.centerSectionRevealHeld && !root.centerHoverRevealSuppressed
+      when: slot.activeItem && "barHoverReveal" in slot.activeItem
     }
 
     HoverHandler { id: moduleHover }
