@@ -20,7 +20,13 @@ static const char *const prefixes[] = {
     "focusedmon>>",
     "changefloatingmode>>",
     "movewindow>>",
-    "movewindowv2>>"
+    "movewindowv2>>",
+    "activespecial>>",
+    "activespecialv2>>",
+    "moveintogroup>>",
+    "moveoutofgroup>>",
+    "togglegroup>>",
+    "pin>>"
 };
 #define NUM_PREFIXES (sizeof(prefixes) / sizeof(prefixes[0]))
 

@@ -103,6 +103,12 @@ Item {
   property int activeWindowY: 0
   property int activeWindowW: 0
   property int activeWindowH: 0
+  property int activeMonitorX: 0
+  property int activeMonitorY: 0
+  property int activeMonitorW: 1920
+  property int activeMonitorH: 1200
+  property bool colorSamplePending: false
+  property bool colorSampleIsSettle: false
   property var appColorCache: ({
     "chromium": Commons.Color.background,
     "google-chrome": Commons.Color.background,
@@ -1449,10 +1455,22 @@ Item {
   }
 
   // --- Hyprland Adaptive Color & Opacity Controller ---
-  function recomputeTargetAlpha() {
+  function requestColorSample(isSettle) {
+    if (!activeWindowClass || activeWindowW <= 0 || activeWindowH <= 0) return
+    if (isSettle) colorSampleIsSettle = true
+    if (colorSamplerProc.running) {
+      colorSamplePending = true
+    } else {
+      sampleColorTimer.restart()
+    }
+  }
+
+  function recomputeTargetAlpha(allowSample, isSettle) {
+    var shouldSample = (allowSample === undefined) ? true : !!allowSample
+
     if (activeWindowFullscreen) {
       targetBarAlpha = 1.0
-      sampleColorTimer.restart()
+      if (shouldSample) requestColorSample(!!isSettle)
       return
     }
 
@@ -1462,6 +1480,7 @@ Item {
       targetBarAlpha = 0.0
       detectedAppColor = wallpaperColor
       sampleColorTimer.stop()
+      colorSamplePending = false
       return
     }
 
@@ -1470,28 +1489,41 @@ Item {
       targetBarAlpha = 0.0
       detectedAppColor = wallpaperColor
       sampleColorTimer.stop()
+      colorSamplePending = false
       return
     }
 
-    // Browsers (frosted glass matching theme)
-    if (cls.indexOf("chrom") !== -1 || cls.indexOf("brave") !== -1 || cls.indexOf("firefox") !== -1 || cls.indexOf("zen") !== -1) {
+    // Firefox / Zen (matches looknfeel.lua 0.80 active frosted glass opacity)
+    if (cls.indexOf("firefox") !== -1 || cls.indexOf("zen") !== -1 || cls.indexOf("librewolf") !== -1) {
       sampleColorTimer.stop()
+      colorSamplePending = false
+      detectedAppColor = defaultBarColor
+      targetBarAlpha = 0.80
+      return
+    }
+
+    // Chromium / Chrome / Brave (matches looknfeel.lua 0.88 active frosted glass opacity)
+    if (cls.indexOf("chrom") !== -1 || cls.indexOf("brave") !== -1) {
+      sampleColorTimer.stop()
+      colorSamplePending = false
       detectedAppColor = defaultBarColor
       targetBarAlpha = 0.88
       return
     }
 
-    // VS Code (frosted glass matching theme)
+    // VS Code (matches looknfeel.lua 0.88 active frosted glass opacity)
     if (cls.indexOf("code") !== -1 || cls.indexOf("com.microsoft.vscode") !== -1) {
       sampleColorTimer.stop()
+      colorSamplePending = false
       detectedAppColor = defaultBarColor
       targetBarAlpha = 0.88
       return
     }
 
-    // Obsidian (frosted glass matching theme)
+    // Obsidian (matches looknfeel.lua 0.78 active frosted glass opacity)
     if (cls.indexOf("obsidian") !== -1) {
       sampleColorTimer.stop()
+      colorSamplePending = false
       detectedAppColor = defaultBarColor
       targetBarAlpha = 0.78
       return
@@ -1500,29 +1532,47 @@ Item {
     // Terminal (frosted glass matching theme)
     if (cls === "alacritty" || cls === "org.omarchy.agent" || cls === "kitty" || cls === "foot" || cls === "ghostty" || cls === "wezterm") {
       sampleColorTimer.stop()
+      colorSamplePending = false
       detectedAppColor = defaultBarColor
       targetBarAlpha = 0.54
       return
     }
 
-    // Default for other standard opaque applications (Obsidian, etc.)
+    // Default for standard opaque applications: use cached color immediately while
+    // sampling live pixels (and re-sampling after Hyprland fadeDim/slide animations settle).
     targetBarAlpha = 1.0
     if (appColorCache[cls]) {
       detectedAppColor = appColorCache[cls]
     } else {
       detectedAppColor = defaultBarColor
     }
-    sampleColorTimer.restart()
+    if (shouldSample) requestColorSample(!!isSettle)
   }
 
   Timer {
     id: sampleColorTimer
-    interval: 40
+    interval: 45
     repeat: false
     onTriggered: {
-      if (activeWindowClass && !colorSamplerProc.running) {
+      if (!activeWindowClass || activeWindowW <= 0 || activeWindowH <= 0) return
+      if (colorSamplerProc.running) {
+        colorSamplePending = true
+      } else {
         colorSamplerProc.running = true
       }
+    }
+  }
+
+  // Post-animation settle resync: runs after Hyprland's fadeDim (220ms),
+  // windowsMove (220ms), and workspace slidevert (260ms) finish so the bar
+  // always captures the un-dimmed, final settled window geometry & header color.
+  Timer {
+    id: settleResyncTimer
+    interval: 320
+    repeat: false
+    onTriggered: {
+      root.colorSampleIsSettle = true
+      root.scheduleQueryActiveWindow(false)
     }
   }
 
@@ -1533,11 +1583,26 @@ Item {
       String(root.activeWindowX),
       String(root.activeWindowY),
       String(root.activeWindowW),
-      String(root.activeWindowH)
+      String(root.activeWindowH),
+      String(root.activeMonitorX),
+      String(root.activeMonitorY),
+      String(root.activeMonitorW),
+      String(root.activeMonitorH)
     ]
+    onExited: {
+      if (root.colorSamplePending) {
+        root.colorSamplePending = false
+        if (root.activeWindowClass && root.activeWindowW > 0 && root.activeWindowH > 0) {
+          sampleColorTimer.restart()
+        }
+      }
+    }
     stdout: SplitParser {
       onRead: function(line) {
         var colStr = String(line || "").trim()
+        if (!colStr || colStr === "SKIP") {
+          return
+        }
         if (colStr === "TRANSPARENT") {
           root.targetBarAlpha = 0.0
           root.detectedAppColor = root.wallpaperColor
@@ -1552,7 +1617,9 @@ Item {
           // Only apply and cache sampled colors when the active window is opaque
           if (root.targetBarAlpha >= 0.99) {
             root.detectedAppColor = col
-            if (root.activeWindowClass && !root.activeWindowFullscreen) {
+            // Only cache settled (un-dimmed, post-animation) colors so transient
+            // dim_inactive/slide frames never poison the per-app color cache.
+            if (root.colorSampleIsSettle && root.activeWindowClass && !root.activeWindowFullscreen) {
               root.appColorCache[root.activeWindowClass.toLowerCase()] = col
             }
           }
@@ -1563,12 +1630,20 @@ Item {
 
   property bool activeWindowQueryPending: false
 
-  function scheduleQueryActiveWindow() {
+  function scheduleQueryActiveWindow(withSettle) {
+    if (withSettle !== false) {
+      root.colorSampleIsSettle = false
+      settleResyncTimer.restart()
+    }
     if (activeWindowQueryProc.running) {
       activeWindowQueryPending = true
     } else {
       queryActiveWindowTimer.restart()
     }
+  }
+
+  function scheduleResync() {
+    root.scheduleQueryActiveWindow(true)
   }
 
   function handleHyprlandEvent(line) {
@@ -1614,8 +1689,10 @@ Item {
         root.activeWindowFullscreen = false
         root.activeWindowFloating = false
       }
-      root.recomputeTargetAlpha()
-      root.scheduleQueryActiveWindow()
+      // Apply cached/known alpha immediately, but wait for activeWindowQueryProc
+      // to supply fresh window coordinates before invoking grim color sampling.
+      root.recomputeTargetAlpha(false, false)
+      root.scheduleQueryActiveWindow(true)
     } else if (line.indexOf("activewindowv2>>") === 0) {
       var addr = line.substring(16).trim()
       if (!addr || addr === "0x0") {
@@ -1623,27 +1700,28 @@ Item {
         root.activeWindowTitle = ""
         root.activeWindowFullscreen = false
         root.activeWindowFloating = false
-        root.recomputeTargetAlpha()
+        root.recomputeTargetAlpha(false, false)
       }
-      root.scheduleQueryActiveWindow()
+      root.scheduleQueryActiveWindow(true)
     } else if (line.indexOf("fullscreen>>") === 0) {
       var fsVal = line.substring(12).trim()
       root.activeWindowFullscreen = (fsVal === "1" || fsVal === "2")
-      root.recomputeTargetAlpha()
+      root.recomputeTargetAlpha(false, false)
+      root.scheduleQueryActiveWindow(true)
     } else if (line.indexOf("workspace>>") === 0) {
       var wsName = line.substring(11).trim()
       var parsedWs = parseInt(wsName)
       if (!isNaN(parsedWs) && parsedWs > 0) {
         root.currentWorkspaceId = parsedWs
       }
-      root.scheduleQueryActiveWindow()
+      root.scheduleQueryActiveWindow(true)
     } else if (line.indexOf("workspacev2>>") === 0) {
       var wsParts = line.substring(13).split(",")
       var wsId = parseInt(wsParts[0])
       if (!isNaN(wsId) && wsId > 0) {
         root.currentWorkspaceId = wsId
       }
-      root.scheduleQueryActiveWindow()
+      root.scheduleQueryActiveWindow(true)
     } else if (line.indexOf("focusedmon>>") === 0) {
       var fmParts = line.substring(12).split(",")
       if (fmParts.length >= 2) {
@@ -1652,9 +1730,19 @@ Item {
           root.currentWorkspaceId = fmWsId
         }
       }
-      root.scheduleQueryActiveWindow()
-    } else if (line.indexOf("changefloatingmode>>") === 0 || line.indexOf("movewindow>>") === 0 || line.indexOf("movewindowv2>>") === 0) {
-      root.scheduleQueryActiveWindow()
+      root.scheduleQueryActiveWindow(true)
+    } else if (
+      line.indexOf("changefloatingmode>>") === 0 ||
+      line.indexOf("movewindow>>") === 0 ||
+      line.indexOf("movewindowv2>>") === 0 ||
+      line.indexOf("activespecial>>") === 0 ||
+      line.indexOf("activespecialv2>>") === 0 ||
+      line.indexOf("moveintogroup>>") === 0 ||
+      line.indexOf("moveoutofgroup>>") === 0 ||
+      line.indexOf("togglegroup>>") === 0 ||
+      line.indexOf("pin>>") === 0
+    ) {
+      root.scheduleQueryActiveWindow(true)
     }
   }
 
@@ -1683,19 +1771,36 @@ Item {
           var obj = JSON.parse(data)
           var mon = Hyprland.focusedMonitor
           var monWsId = (mon && mon.activeWorkspace) ? mon.activeWorkspace.id : -1
-          var targetWsId = root.currentWorkspaceId > 0 ? root.currentWorkspaceId : monWsId
-          var monWidth = (mon && mon.width) ? mon.width : 1920
-          var monX = (mon && mon.x !== undefined) ? mon.x : 0
+          var targetWsId = monWsId > 0 ? monWsId : root.currentWorkspaceId
+          if (monWsId > 0) root.currentWorkspaceId = monWsId
 
-          var hasValidClass = !!(obj && obj.class && String(obj.class).trim().length > 0)
-          var isMatchingWorkspace = hasValidClass && (!obj.workspace || targetWsId < 0 || obj.workspace.id === targetWsId)
+          // Hyprland monitor width/height are in physical pixels; convert to logical
+          // coordinates (matching hyprctl activewindow at/size and grim -g).
+          var monScale = (mon && mon.scale && mon.scale > 0) ? mon.scale : 1.0
+          var rawW = (mon && mon.width) ? mon.width : 1920
+          var rawH = (mon && mon.height) ? mon.height : 1200
+          if (mon && mon.transform && (mon.transform % 2 === 1)) {
+            var tmpDim = rawW; rawW = rawH; rawH = tmpDim
+          }
+          var monWidth = Math.round(rawW / monScale)
+          var monHeight = Math.round(rawH / monScale)
+          var monX = (mon && mon.x !== undefined) ? mon.x : 0
+          var monY = (mon && mon.y !== undefined) ? mon.y : 0
+
+          root.activeMonitorX = monX
+          root.activeMonitorY = monY
+          root.activeMonitorW = monWidth
+          root.activeMonitorH = monHeight
+
+          var hasValidClass = !!(obj && obj.class && String(obj.class).trim().length > 0 && obj.mapped !== false && obj.hidden !== true)
+          var isMatchingWorkspace = hasValidClass && (!obj.workspace || targetWsId < 0 || obj.workspace.id === targetWsId || obj.workspace.id < 0)
 
           // In scrolling layout, check if window is scrolled off-screen horizontally
           var isHorizontallyOnScreen = true
           if (hasValidClass && obj.at && obj.size && obj.at.length > 0 && obj.size.length > 0) {
             var winX = obj.at[0]
             var winW = obj.size[0]
-            if ((winX + winW <= monX) || (winX >= monX + monWidth)) {
+            if ((winX + winW <= monX + 4) || (winX >= monX + monWidth - 4)) {
               isHorizontallyOnScreen = false
             }
           }
@@ -1714,7 +1819,7 @@ Item {
             } else if (root.screensaverWindowCount === 0 && root.activeWindowClass !== "") {
               root.screensaverActive = false
             }
-            root.recomputeTargetAlpha()
+            root.recomputeTargetAlpha(true, root.colorSampleIsSettle)
           } else {
             root.activeWindowClass = ""
             root.activeWindowTitle = ""
@@ -1727,7 +1832,7 @@ Item {
             if (root.screensaverWindowCount === 0) {
               root.screensaverActive = false
             }
-            root.recomputeTargetAlpha()
+            root.recomputeTargetAlpha(false, false)
           }
         } catch (e) {
           // ignore
@@ -1866,6 +1971,10 @@ Item {
     // killing it here can swallow the result entirely.
     function syncHidden(): void {
       barHiddenProbe.running = true
+    }
+
+    function resync(): void {
+      root.scheduleResync()
     }
   }
 

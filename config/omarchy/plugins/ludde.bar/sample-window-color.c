@@ -34,21 +34,58 @@ int main(int argc, char *argv[]) {
     int h = atoi(argv[4]);
 
     if (w <= 0 || h <= 0) {
-        printf("#181824\n");
+        printf("SKIP\n");
         return 0;
     }
 
-    int step = h / 20;
-    if (step > 8) step = 8;
+    int has_mon = (argc >= 9);
+    int mon_x = has_mon ? atoi(argv[5]) : 0;
+    int mon_y = has_mon ? atoi(argv[6]) : 0;
+    int mon_w = has_mon ? atoi(argv[7]) : 0;
+    int mon_h = has_mon ? atoi(argv[8]) : 0;
+
+    // Inset horizontally to avoid borders/edges and clamp to visible monitor bounds
+    int x1 = at_x + (w > 24 ? 8 : 0);
+    int x2 = at_x + w - (w > 24 ? 8 : 0);
+    if (has_mon && mon_w > 0) {
+        if (x1 < mon_x) x1 = mon_x;
+        if (x2 > mon_x + mon_w) x2 = mon_x + mon_w;
+    } else if (x1 < 0) {
+        x1 = 0;
+    }
+
+    int cap_w = x2 - x1;
+    if (cap_w < 8) {
+        printf("SKIP\n");
+        return 0;
+    }
+
+    // Sample a 6px strip just below the top edge of the window (avoids 1px hairlines)
+    int step = h / 25;
+    if (step > 6) step = 6;
     if (step < 2) step = 2;
     int y = at_y + step;
+    int cap_h = (h >= step + 6) ? 6 : 1;
 
-    char geom[64];
-    snprintf(geom, sizeof(geom), "%d,%d %dx1", at_x, y, w);
+    if (has_mon && mon_h > 0) {
+        if (y < mon_y) y = mon_y;
+        if (y + cap_h > mon_y + mon_h) {
+            cap_h = (mon_y + mon_h) - y;
+            if (cap_h < 1) {
+                printf("SKIP\n");
+                return 0;
+            }
+        }
+    } else if (y < 0) {
+        y = 0;
+    }
+
+    char geom[96];
+    snprintf(geom, sizeof(geom), "%d,%d %dx%d", x1, y, cap_w, cap_h);
 
     int pipefd[2];
     if (pipe(pipefd) != 0) {
-        printf("#181824\n");
+        printf("SKIP\n");
         return 0;
     }
 
@@ -65,7 +102,7 @@ int main(int argc, char *argv[]) {
         posix_spawn_file_actions_destroy(&actions);
         close(pipefd[0]);
         close(pipefd[1]);
-        printf("#181824\n");
+        printf("SKIP\n");
         return 0;
     }
     posix_spawn_file_actions_destroy(&actions);
@@ -75,7 +112,7 @@ int main(int argc, char *argv[]) {
     if (!f) {
         close(pipefd[0]);
         waitpid(pid, NULL, 0);
-        printf("#181824\n");
+        printf("SKIP\n");
         return 0;
     }
 
@@ -84,7 +121,7 @@ int main(int argc, char *argv[]) {
     if (fread(magic, 1, 2, f) != 2 || magic[0] != 'P' || magic[1] != '6') {
         fclose(f);
         waitpid(pid, NULL, 0);
-        printf("#181824\n");
+        printf("SKIP\n");
         return 0;
     }
 
@@ -96,10 +133,10 @@ int main(int argc, char *argv[]) {
     } else if (c != EOF) {
         ungetc(c, f);
     }
-    if (fscanf(f, "%d %d", &pw, &ph) != 2) {
+    if (fscanf(f, "%d %d", &pw, &ph) != 2 || pw <= 0 || ph <= 0) {
         fclose(f);
         waitpid(pid, NULL, 0);
-        printf("#181824\n");
+        printf("SKIP\n");
         return 0;
     }
     while ((c = fgetc(f)) != EOF && (c == ' ' || c == '\n' || c == '\r' || c == '\t'));
@@ -107,17 +144,17 @@ int main(int argc, char *argv[]) {
     if (fscanf(f, "%d", &maxval) != 1) {
         fclose(f);
         waitpid(pid, NULL, 0);
-        printf("#181824\n");
+        printf("SKIP\n");
         return 0;
     }
     fgetc(f); // single whitespace char after maxval
 
-    size_t total_bytes = (size_t)pw * 3;
+    size_t total_bytes = (size_t)pw * (size_t)ph * 3;
     unsigned char *px = malloc(total_bytes);
     if (!px) {
         fclose(f);
         waitpid(pid, NULL, 0);
-        printf("#181824\n");
+        printf("SKIP\n");
         return 0;
     }
 
@@ -128,7 +165,7 @@ int main(int argc, char *argv[]) {
     size_t num_pixels = read_bytes / 3;
     if (num_pixels == 0) {
         free(px);
-        printf("#181824\n");
+        printf("SKIP\n");
         return 0;
     }
 
@@ -162,7 +199,7 @@ int main(int argc, char *argv[]) {
     free(px);
 
     if (max_count == 0) {
-        printf("#181824\n");
+        printf("SKIP\n");
         return 0;
     }
 

@@ -70,6 +70,24 @@ hl.config({
   }
 })
 
+-- Logical monitor width (Hyprland monitor.width is in physical pixels; divide by scale)
+local function get_logical_monitor_width()
+  local mon = hl.get_active_monitor()
+  if not mon then return 1920 end
+  local w = mon.width or 1920
+  local h = mon.height or 1200
+  if mon.transform and (mon.transform % 2 == 1) then
+    w = h
+  end
+  local scale = (mon.scale and mon.scale > 0) and mon.scale or 1.0
+  return math.floor(w / scale)
+end
+
+-- Ask the adaptive topbar (ludde.bar) to resync immediately + after animation settle
+local function resync_bar()
+  hl.exec_cmd("omarchy-shell -q omarchy.bar resync")
+end
+
 -- Navigate focus between windows on the active workspace with extra right shift support
 local ws_extra_shift = {}
 local navigate_focus
@@ -116,8 +134,7 @@ local function toggle_fullscreen_inflate()
     return
   end
 
-  local mon = hl.get_active_monitor()
-  local mon_width = (mon and mon.width) or 1920
+  local mon_width = get_logical_monitor_width()
 
   -- If already taking up roughly the full screen width (>= 85%)
   if win.size and win.size.x and win.size.x >= mon_width * 0.85 then
@@ -151,6 +168,7 @@ local function toggle_fullscreen_inflate()
     hl.dispatch(hl.dsp.layout("colresize 1.0"))
     hl.dispatch(hl.dsp.layout("fit active"))
   end
+  resync_bar()
 end
 
 _G.toggle_fullscreen_inflate = toggle_fullscreen_inflate
@@ -227,8 +245,7 @@ local function get_layout_info()
     return ay < by
   end)
 
-  local mon = hl.get_active_monitor()
-  local mon_width = (mon and mon.width) or 1920
+  local mon_width = get_logical_monitor_width()
 
   local rightmost = (#ws_windows > 0) and ws_windows[#ws_windows] or nil
   local is_fs = rightmost and get_window_is_fullscreen(rightmost, mon_width)
@@ -412,9 +429,11 @@ navigate_focus = function(dir)
       end
     else
       -- At leftmost window: do not wrap around
+      resync_bar()
       return
     end
   end
+  resync_bar()
 end
 
 local function handle_stroke_end()
@@ -730,8 +749,7 @@ local function handle_window_spawned(win)
   end
 
   local shift_info = win_ws_id and ws_extra_shift[win_ws_id]
-  local mon = hl.get_active_monitor()
-  local mon_width = (mon and mon.width) or 1920
+  local mon_width = get_logical_monitor_width()
 
   local target_ratio = nil
   local fit_method = "fit active"
@@ -825,7 +843,10 @@ end)
 hl.on("window.close", on_workspace_state_change)
 hl.on("window.destroy", on_workspace_state_change)
 hl.on("window.move_to_workspace", on_workspace_state_change)
-hl.on("workspace.active", schedule_workspace_update)
+hl.on("workspace.active", function()
+  schedule_workspace_update()
+  resync_bar()
+end)
 hl.on("config.reloaded", function()
   collapse_workspaces()
   update_persistent_workspaces(true)
