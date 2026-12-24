@@ -3365,7 +3365,7 @@ Item {
     // Perceptual luminance compensation so high-luminance hues (cyan, green,
     // yellow) glow at the same visual intensity as deeper hues (purple, blue).
     readonly property real glowLuminance: 0.2126 * semanticColor.r + 0.7152 * semanticColor.g + 0.0722 * semanticColor.b
-    readonly property real glowIntensity: Math.max(0.58, Math.min(1.0, 0.48 / Math.max(0.35, glowLuminance)))
+    readonly property real glowIntensity: Math.max(0.76, Math.min(1.0, 0.58 / Math.max(0.35, glowLuminance)))
 
     // Where the dragged widget lands when it goes back where it was.
     readonly property Item widgetRoom: widgetArea
@@ -3473,7 +3473,7 @@ Item {
             id: effectRoot
             property var source
 
-            // Pass 1: Wide electric glow aura
+            // Pass 1: Outer electric glow aura (tight spread, richer color)
             MultiEffect {
               anchors.fill: parent
               source: effectRoot.source
@@ -3482,11 +3482,11 @@ Item {
               shadowColor: slot.hasSemanticTint
                 ? Qt.rgba(slot.semanticColor.r, slot.semanticColor.g, slot.semanticColor.b, 1.0)
                 : Qt.rgba(0, 0, 0, 0.70)
-              shadowBlur: slot.hasSemanticTint ? 0.40 : 0.15
+              shadowBlur: slot.hasSemanticTint ? 0.38 : 0.15
               shadowScale: 1.0
               shadowVerticalOffset: slot.hasSemanticTint ? 0 : 1
               shadowHorizontalOffset: 0
-              shadowOpacity: slot.hasSemanticTint ? 0.85 * slot.glowIntensity : 1.0
+              shadowOpacity: slot.hasSemanticTint ? 0.95 * slot.glowIntensity : 1.0
 
               Behavior on shadowColor {
                 ColorAnimation { duration: 150 }
@@ -3506,7 +3506,7 @@ Item {
               shadowScale: 1.0
               shadowVerticalOffset: 0
               shadowHorizontalOffset: 0
-              shadowOpacity: 0.90 * slot.glowIntensity
+              shadowOpacity: 1.0 * slot.glowIntensity
               visible: slot.hasSemanticTint
 
               Behavior on shadowColor {
@@ -3514,7 +3514,7 @@ Item {
               }
             }
 
-            // Pass 3: Tight core halo hugging the white glyph
+            // Pass 3: Tight inner halo
             MultiEffect {
               anchors.fill: parent
               source: effectRoot.source
@@ -3523,14 +3523,40 @@ Item {
               shadowColor: slot.hasSemanticTint
                 ? Qt.rgba(slot.semanticColor.r, slot.semanticColor.g, slot.semanticColor.b, 1.0)
                 : "transparent"
-              shadowBlur: 0.10
+              shadowBlur: 0.12
               shadowScale: 1.0
               shadowVerticalOffset: 0
               shadowHorizontalOffset: 0
-              shadowOpacity: 0.95 * slot.glowIntensity
+              shadowOpacity: 1.0 * slot.glowIntensity
               visible: slot.hasSemanticTint
 
               Behavior on shadowColor {
+                ColorAnimation { duration: 150 }
+              }
+            }
+
+            // Pass 4: Dense core hug + subtle neon tint on the glyph stroke
+            MultiEffect {
+              anchors.fill: parent
+              source: effectRoot.source
+              autoPaddingEnabled: false
+              shadowEnabled: slot.hasSemanticTint
+              shadowColor: slot.hasSemanticTint
+                ? Qt.rgba(slot.semanticColor.r, slot.semanticColor.g, slot.semanticColor.b, 1.0)
+                : "transparent"
+              shadowBlur: 0.06
+              shadowScale: 1.0
+              shadowVerticalOffset: 0
+              shadowHorizontalOffset: 0
+              shadowOpacity: 0.90 * slot.glowIntensity
+              colorization: slot.hasSemanticTint ? 0.18 : 0.0
+              colorizationColor: Qt.rgba(slot.semanticColor.r, slot.semanticColor.g, slot.semanticColor.b, 1.0)
+              visible: slot.hasSemanticTint
+
+              Behavior on shadowColor {
+                ColorAnimation { duration: 150 }
+              }
+              Behavior on colorizationColor {
                 ColorAnimation { duration: 150 }
               }
             }

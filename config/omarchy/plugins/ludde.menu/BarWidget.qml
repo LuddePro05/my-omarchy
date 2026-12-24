@@ -88,11 +88,11 @@ BarWidget {
           autoPaddingEnabled: false
           shadowEnabled: true
           shadowColor: root.glowColor
-          shadowBlur: root.boostedGlow ? 0.52 : 0.40
+          shadowBlur: root.boostedGlow ? 0.50 : 0.38
           shadowScale: root.boostedGlow ? 1.06 : 1.0
           shadowVerticalOffset: 0
           shadowHorizontalOffset: 0
-          shadowOpacity: root.boostedGlow ? 1.0 : 0.85
+          shadowOpacity: root.boostedGlow ? 1.0 : 0.95
 
           Behavior on shadowOpacity { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
           Behavior on shadowBlur { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
@@ -108,9 +108,9 @@ BarWidget {
           shadowScale: 1.0
           shadowVerticalOffset: 0
           shadowHorizontalOffset: 0
-          shadowOpacity: root.boostedGlow ? 1.0 : 0.90
+          shadowOpacity: 1.0
 
-          Behavior on shadowOpacity { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
+          Behavior on shadowBlur { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
         }
 
         MultiEffect {
@@ -119,13 +119,29 @@ BarWidget {
           autoPaddingEnabled: false
           shadowEnabled: true
           shadowColor: root.glowColor
-          shadowBlur: 0.10
+          shadowBlur: 0.12
           shadowScale: 1.0
           shadowVerticalOffset: 0
           shadowHorizontalOffset: 0
-          shadowOpacity: root.boostedGlow ? 1.0 : 0.95
+          shadowOpacity: 1.0
+        }
+
+        MultiEffect {
+          anchors.fill: parent
+          source: omarchyGlowRoot.source
+          autoPaddingEnabled: false
+          shadowEnabled: true
+          shadowColor: root.glowColor
+          shadowBlur: 0.06
+          shadowScale: 1.0
+          shadowVerticalOffset: 0
+          shadowHorizontalOffset: 0
+          shadowOpacity: root.boostedGlow ? 1.0 : 0.90
+          colorization: root.boostedGlow ? 0.24 : 0.18
+          colorizationColor: root.glowColor
 
           Behavior on shadowOpacity { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
+          Behavior on colorization { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
         }
       }
     }

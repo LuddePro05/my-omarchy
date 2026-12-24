@@ -486,11 +486,11 @@ BarWidget {
                       autoPaddingEnabled: true
                       shadowEnabled: true
                       shadowColor: cellItem.glowColor
-                      shadowBlur: 0.40
+                      shadowBlur: 0.38
                       shadowScale: 1.0
                       shadowVerticalOffset: 0
                       shadowHorizontalOffset: 0
-                      shadowOpacity: 0.85
+                      shadowOpacity: 0.95
                     }
 
                     MultiEffect {
@@ -503,7 +503,7 @@ BarWidget {
                       shadowScale: 1.0
                       shadowVerticalOffset: 0
                       shadowHorizontalOffset: 0
-                      shadowOpacity: 0.90
+                      shadowOpacity: 1.0
                     }
 
                     MultiEffect {
@@ -512,11 +512,26 @@ BarWidget {
                       autoPaddingEnabled: true
                       shadowEnabled: true
                       shadowColor: cellItem.glowColor
-                      shadowBlur: 0.10
+                      shadowBlur: 0.12
                       shadowScale: 1.0
                       shadowVerticalOffset: 0
                       shadowHorizontalOffset: 0
-                      shadowOpacity: 0.95
+                      shadowOpacity: 1.0
+                    }
+
+                    MultiEffect {
+                      anchors.fill: parent
+                      source: dotGlowRoot.source
+                      autoPaddingEnabled: true
+                      shadowEnabled: true
+                      shadowColor: cellItem.glowColor
+                      shadowBlur: 0.06
+                      shadowScale: 1.0
+                      shadowVerticalOffset: 0
+                      shadowHorizontalOffset: 0
+                      shadowOpacity: 0.90
+                      colorization: 0.18
+                      colorizationColor: cellItem.glowColor
                     }
                   }
                 }

@@ -557,20 +557,20 @@ BarWidget {
           id: indicatorGlowEffect
           property var source
           readonly property real glowLum: 0.2126 * indicatorSlot.glowColor.r + 0.7152 * indicatorSlot.glowColor.g + 0.0722 * indicatorSlot.glowColor.b
-          readonly property real glowIntensity: Math.max(0.58, Math.min(1.0, 0.48 / Math.max(0.35, glowLum)))
+          readonly property real glowIntensity: Math.max(0.76, Math.min(1.0, 0.58 / Math.max(0.35, glowLum)))
 
-          // Pass 1: Wide electric glow aura
+          // Pass 1: Outer electric glow aura (tight spread, richer color)
           MultiEffect {
             anchors.fill: parent
             source: indicatorGlowEffect.source
             autoPaddingEnabled: false
             shadowEnabled: true
             shadowColor: indicatorSlot.glowColor
-            shadowBlur: 0.40
+            shadowBlur: 0.38
             shadowScale: 1.0
             shadowVerticalOffset: 0
             shadowHorizontalOffset: 0
-            shadowOpacity: (indicatorSlot.iconActive ? 0.85 : 0.40) * indicatorGlowEffect.glowIntensity
+            shadowOpacity: (indicatorSlot.iconActive ? 0.95 : 0.45) * indicatorGlowEffect.glowIntensity
 
             Behavior on shadowOpacity {
               NumberAnimation { duration: 150 }
@@ -589,10 +589,10 @@ BarWidget {
             shadowScale: 1.0
             shadowVerticalOffset: 0
             shadowHorizontalOffset: 0
-            shadowOpacity: 0.90 * indicatorGlowEffect.glowIntensity
+            shadowOpacity: 1.0 * indicatorGlowEffect.glowIntensity
           }
 
-          // Pass 3: Tight core halo hugging the white glyph
+          // Pass 3: Tight inner halo
           MultiEffect {
             anchors.fill: parent
             visible: indicatorSlot.iconActive
@@ -600,11 +600,28 @@ BarWidget {
             autoPaddingEnabled: false
             shadowEnabled: true
             shadowColor: indicatorSlot.glowColor
-            shadowBlur: 0.10
+            shadowBlur: 0.12
             shadowScale: 1.0
             shadowVerticalOffset: 0
             shadowHorizontalOffset: 0
-            shadowOpacity: 0.95 * indicatorGlowEffect.glowIntensity
+            shadowOpacity: 1.0 * indicatorGlowEffect.glowIntensity
+          }
+
+          // Pass 4: Dense core hug + subtle neon tint on the glyph stroke
+          MultiEffect {
+            anchors.fill: parent
+            visible: indicatorSlot.iconActive
+            source: indicatorGlowEffect.source
+            autoPaddingEnabled: false
+            shadowEnabled: true
+            shadowColor: indicatorSlot.glowColor
+            shadowBlur: 0.06
+            shadowScale: 1.0
+            shadowVerticalOffset: 0
+            shadowHorizontalOffset: 0
+            shadowOpacity: 0.90 * indicatorGlowEffect.glowIntensity
+            colorization: 0.18
+            colorizationColor: indicatorSlot.glowColor
           }
         }
       }
