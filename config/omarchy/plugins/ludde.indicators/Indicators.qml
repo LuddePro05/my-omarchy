@@ -251,7 +251,13 @@ BarWidget {
     id: horizontalIndicatorsTree
 
     Item {
-      implicitWidth: activeHorizontalBlock.implicitWidth + inactiveHorizontalArea.implicitWidth
+      readonly property real contentWidth: activeHorizontalBlock.implicitWidth + inactiveHorizontalArea.implicitWidth
+      // Match the visual breathing room between adjacent center-pill widgets
+      // (e.g. elsewhen <-> omacontrol) when indicators are shown, while taking
+      // zero width when collapsed.
+      readonly property real edgeGap: contentWidth > 0 ? Style.space(4) : 0
+
+      implicitWidth: contentWidth + edgeGap
       implicitHeight: Math.max(activeHorizontalBlock.implicitHeight, inactiveHorizontalArea.implicitHeight)
       width: implicitWidth
       height: implicitHeight
@@ -263,7 +269,7 @@ BarWidget {
       Item {
         id: inactiveHorizontalArea
 
-        x: root.fixedAtStart ? activeHorizontalBlock.width : 0
+        x: root.fixedAtStart ? (edgeGap + activeHorizontalBlock.width) : 0
         implicitWidth: root.revealInactiveIndicators ? inactiveHorizontalBlock.implicitWidth : 0
         implicitHeight: Math.max(inactiveHorizontalBlock.implicitHeight, root.barSize)
         width: implicitWidth
@@ -287,7 +293,7 @@ BarWidget {
 
       ActiveIndicatorBlock {
         id: activeHorizontalBlock
-        x: root.fixedAtStart ? 0 : inactiveHorizontalArea.width
+        x: root.fixedAtStart ? edgeGap : inactiveHorizontalArea.width
         indicatorsModule: root
         indicatorModel: activeIndicatorModel
         horizontal: true
