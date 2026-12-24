@@ -90,26 +90,48 @@ end
 local ws_extra_shift = {}
 local paths = require("default.hypr.paths")
 local EXTRA_SHIFT_STATE_PATH = paths.state_home .. "/omarchy/ws-extra-shift.json"
+local last_extra_shift_json = nil
+local bar_resync_pending = false
 
 local function write_extra_shift_state()
-  local parts = {}
+  local keys = {}
   for ws_id, info in pairs(ws_extra_shift) do
     if info and info.state then
-      table.insert(parts, string.format('"%s":"%s"', tostring(ws_id), tostring(info.state)))
+      table.insert(keys, ws_id)
     end
   end
+  table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+
+  local parts = {}
+  for _, ws_id in ipairs(keys) do
+    table.insert(parts, string.format('"%s":"%s"', tostring(ws_id), tostring(ws_extra_shift[ws_id].state)))
+  end
   local json = "{" .. table.concat(parts, ",") .. "}\n"
+  if json == last_extra_shift_json then
+    return false
+  end
+  last_extra_shift_json = json
   local f = io.open(EXTRA_SHIFT_STATE_PATH, "w")
   if f then
     f:write(json)
     f:close()
   end
+  return true
 end
 
--- Ask the adaptive topbar (ludde.bar) and matrix indicator to resync
-local function resync_bar()
-  write_extra_shift_state()
-  hl.exec_cmd("omarchy-shell -q omarchy.bar resync")
+-- Ask the adaptive topbar (ludde.bar) and matrix indicator to resync.
+-- Hyprland's native socket2 events already notify ludde.bar on normal focus and
+-- workspace switches, so only spawn the IPC helper when extra-shift state
+-- changed or a layout shift had no native window/workspace event (coalesced).
+local function resync_bar(force_ipc)
+  local changed = write_extra_shift_state()
+  if not (changed or force_ipc) then return end
+  if bar_resync_pending then return end
+  bar_resync_pending = true
+  hl.timer(function()
+    bar_resync_pending = false
+    hl.exec_cmd("omarchy-shell -q omarchy.bar resync")
+  end, { timeout = 25, type = "oneshot" })
 end
 
 local navigate_focus
@@ -140,7 +162,7 @@ _G.focus_workspace_right_blank = function(ws_id)
 
   if #ws_windows == 0 then
     ws_extra_shift[target_ws] = nil
-    resync_bar()
+    resync_bar(false)
     return
   end
 
@@ -175,7 +197,7 @@ _G.focus_workspace_right_blank = function(ws_id)
       }
     end
   end
-  resync_bar()
+  resync_bar(true)
 end
 
 -- Sync ws_extra_shift after overview closes so the 3x3 matrix, swipe-left, and
@@ -226,7 +248,7 @@ _G.sync_extra_shift_from_layout = function()
   else
     ws_extra_shift[ws_id] = nil
   end
-  resync_bar()
+  resync_bar(true)
 end
 
 -- Toggle window between normal column width and fullscreen width (1.0),
@@ -295,7 +317,7 @@ local function toggle_fullscreen_inflate()
     hl.dispatch(hl.dsp.layout("colresize 1.0"))
     hl.dispatch(hl.dsp.layout("fit active"))
   end
-  resync_bar()
+  resync_bar(true)
 end
 
 _G.toggle_fullscreen_inflate = toggle_fullscreen_inflate
@@ -398,24 +420,6 @@ local function get_layout_info()
     end
   end
 
-  -- Count active workspaces in current monitor block
-  local base = 0
-  if cur_ws_id and cur_ws_id > 0 then
-    base = math.floor((cur_ws_id - 1) / 10) * 10
-  end
-
-  local max_active_ws = base + 1
-  for _, w in ipairs(all_windows) do
-    if w and w.workspace and type(w.workspace.id) == "number" and not w.pinned then
-      local wid = w.workspace.id
-      if wid >= base + 1 and wid <= base + 10 and wid > max_active_ws then
-        max_active_ws = wid
-      end
-    end
-  end
-  local ws_count = max_active_ws - base
-  local total_items = math.max(#ws_windows, ws_count, 2)
-
   local steps_right = 0
   local steps_left = 0
 
@@ -438,7 +442,6 @@ local function get_layout_info()
   return {
     cur_idx = cur_idx,
     total_windows = #ws_windows,
-    total_items = total_items,
     steps_left = steps_left,
     steps_right = steps_right,
     ws_id = cur_ws_id,
@@ -556,11 +559,11 @@ navigate_focus = function(dir)
       end
     else
       -- At leftmost window: do not wrap around
-      resync_bar()
+      resync_bar(false)
       return
     end
   end
-  resync_bar()
+  resync_bar(false)
 end
 
 local function handle_stroke_update(e)
@@ -774,11 +777,15 @@ local timer_pending = false
 local is_collapsing = false
 
 local function collapse_workspaces()
-  if is_collapsing then return end
+  if is_collapsing then return false, nil end
   is_collapsing = true
+
+  local did_shift = false
+  local snapshot_windows = nil
 
   local ok, err = pcall(function()
     local all_windows = hl.get_windows() or {}
+    snapshot_windows = all_windows
 
     -- Identify workspace blocks (base 0 for 1..10, base 10 for 11..20, etc.)
     local bases = {}
@@ -829,6 +836,7 @@ local function collapse_workspaces()
       end
 
       if needs_shift then
+        did_shift = true
         local ws_map = {}
         for i, src_ws in ipairs(occupied) do
           local target_ws = base + i
@@ -881,13 +889,14 @@ local function collapse_workspaces()
   end
 
   is_collapsing = false
+  return did_shift, snapshot_windows
 end
 
 local last_persistent_limits = {}
 
-local function update_persistent_workspaces(force)
+local function update_persistent_workspaces(force, preloaded_windows)
   local ok, err = pcall(function()
-    local windows = hl.get_windows() or {}
+    local windows = preloaded_windows or hl.get_windows() or {}
     local bases = {}
     bases[0] = true
     for _, w in ipairs(windows) do
@@ -930,10 +939,11 @@ local function schedule_workspace_update()
     timer_pending = true
     hl.timer(function()
       timer_pending = false
+      local shifted, snapshot = false, nil
       if not is_collapsing then
-        collapse_workspaces()
+        shifted, snapshot = collapse_workspaces()
       end
-      update_persistent_workspaces()
+      update_persistent_workspaces(false, shifted and nil or snapshot)
     end, { timeout = 50, type = "oneshot" })
   end
 end
@@ -1066,7 +1076,7 @@ hl.on("window.destroy", on_workspace_state_change)
 hl.on("window.move_to_workspace", on_workspace_state_change)
 hl.on("workspace.active", function()
   schedule_workspace_update()
-  resync_bar()
+  resync_bar(false)
 end)
 hl.on("config.reloaded", function()
   collapse_workspaces()

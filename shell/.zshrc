@@ -1,8 +1,8 @@
-
 # --- Omarchy 4.6 Environment ---
 export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
 export PATH="$HOME/.local/bin:$OMARCHY_PATH/bin:$PATH"
 command -v mise &>/dev/null && eval "$(mise activate zsh)"
+
 
 # --- History Configuration ---
 HISTFILE=~/.zsh_history
@@ -14,11 +14,14 @@ setopt HIST_REDUCE_BLANKS     # Remove unnecessary blanks
 
 # --- Basic Completion (cached for fast shell startup) ---
 autoload -Uz compinit
-if [[ -n ${ZDOTDIR:-$HOME}/.zcompdump(#qN.mh+24) ]]; then
-  compinit
+_zcompdump="${ZDOTDIR:-$HOME}/.zcompdump"
+_zcompdump_stale=( ${_zcompdump}(N.mh+24) )
+if [[ ! -f "$_zcompdump" || ${#_zcompdump_stale} -gt 0 ]]; then
+  compinit -d "$_zcompdump"
 else
-  compinit -C
+  compinit -C -d "$_zcompdump"
 fi
+unset _zcompdump _zcompdump_stale
 
 # Enable fzf-tab if installed
 [[ -f ~/.zsh/fzf-tab/fzf-tab.plugin.zsh ]] && source ~/.zsh/fzf-tab/fzf-tab.plugin.zsh
@@ -92,9 +95,15 @@ hdl() {
 export SDKMAN_DIR="$HOME/.sdkman"
 [[ -s "$HOME/.sdkman/bin/sdkman-init.sh" ]] && source "$HOME/.sdkman/bin/sdkman-init.sh"
 
-# Initialize Starship
-if command -v starship &> /dev/null; then
-  eval "$(starship init zsh)"
+# Initialize Starship (cached by binary mtime to avoid fork+exec per shell)
+if (( $+commands[starship] )); then
+  _starship_cache="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/starship-init.zsh"
+  if [[ ! -r "$_starship_cache" || "$commands[starship]" -nt "$_starship_cache" ]]; then
+    mkdir -p "${_starship_cache:h}"
+    starship init zsh >| "$_starship_cache"
+  fi
+  source "$_starship_cache"
+  unset _starship_cache
 fi
 
 # Save prompt state and restore it before each new active line

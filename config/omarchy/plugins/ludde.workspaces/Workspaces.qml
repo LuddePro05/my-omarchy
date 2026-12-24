@@ -293,8 +293,48 @@ BarWidget {
     }
 
     root.maxCols = colsMax
-    root.matrixRows = rows
-    root.visibleBarRows = barRows
+
+    // Skip reassigning Repeater models when structure is unchanged so QML
+    // does not destroy and recreate dot items and their MultiEffect layers.
+    var nextBarSig = String(rows.length) + "|"
+    for (var br = 0; br < barRows.length; br++) {
+      var brow = barRows[br]
+      nextBarSig += (brow.isOverflowRow ? "O" : "N") + (brow.focused ? "F" : "n") + ":"
+      var bdots = brow.dots
+      for (var bd = 0; bd < bdots.length; bd++) {
+        var d = bdots[bd]
+        nextBarSig += (d.isOverflow ? "o" : "n") + (d.isFocused ? "f" : "u") + (d.isEmptySlot ? "e" : "w") + "," + d.rowIdx + "," + d.colIdx + "," + d.totalCols + ";"
+      }
+      nextBarSig += "|"
+    }
+    if (nextBarSig !== root._lastVisibleBarSig) {
+      root._lastVisibleBarSig = nextBarSig
+      root.visibleBarRows = barRows
+    }
+
+    var nextMatrixSig = (root.popupOpen ? "P|" : "C|")
+    for (var mr = 0; mr < rows.length; mr++) {
+      var mrow = rows[mr]
+      nextMatrixSig += mrow.wsId + ":" + (mrow.focused ? "1" : "0") + ":" + mrow.extraShift + ":"
+      for (var mc = 0; mc < mrow.cells.length; mc++) {
+        var cell = mrow.cells[mc]
+        nextMatrixSig += (cell.isEmptySlot ? "E" : "W") + (cell.isFocused ? "F" : "n") + ":" + cell.address
+        if (root.popupOpen) nextMatrixSig += ":" + cell.appName + ":" + cell.title
+        nextMatrixSig += ";"
+      }
+      nextMatrixSig += "|"
+    }
+    if (nextMatrixSig !== root._lastMatrixSig) {
+      root._lastMatrixSig = nextMatrixSig
+      root.matrixRows = rows
+    }
+  }
+
+  property string _lastVisibleBarSig: ""
+  property string _lastMatrixSig: ""
+
+  onPopupOpenChanged: {
+    if (popupOpen) root.rebuildMatrix()
   }
 
   function scheduleClientsRefresh() {
@@ -477,11 +517,17 @@ BarWidget {
         root.overviewOpen = String(event.data || "").trim() === "scrolloverview"
         return
       }
+      if (name === "windowtitle" || name === "windowtitlev2") {
+        // The compact 3x3 bar dot matrix never shows window titles; only
+        // refresh on title changes while the detailed popup card is open.
+        if (root.popupOpen) root.scheduleClientsRefresh()
+        return
+      }
       if (name === "configreloaded" || name === "createworkspace" || name === "destroyworkspace" ||
           name === "openwindow" || name === "closewindow" || name === "movewindow" ||
           name === "movewindowv2" || name === "workspace" || name === "workspacev2" ||
           name === "activewindow" || name === "activewindowv2" || name === "focusedmon" ||
-          name === "windowtitle" || name === "windowtitlev2" || name === "fullscreen") {
+          name === "fullscreen") {
         root.scheduleClientsRefresh()
       }
     }

@@ -1453,6 +1453,7 @@ Item {
 
   // --- Hyprland Adaptive Color & Opacity Controller ---
   function requestColorSample(isSettle) {
+    if (root.barHidden || root.screensaverActive || root.sessionLocked) return
     if (!activeWindowClass || activeWindowW <= 0 || activeWindowH <= 0) return
     if (isSettle) colorSampleIsSettle = true
     if (colorSamplerProc.running) {
@@ -1548,14 +1549,18 @@ Item {
     }
 
     // Default for standard opaque applications: use cached color immediately while
-    // sampling live pixels (and re-sampling after Hyprland fadeDim/slide animations settle).
+    // skipping redundant mid-animation grim captures when a settled color is already
+    // cached (the settle pass still re-samples once animations & fadeDim finish).
     targetBarAlpha = 1.0
-    if (appColorCache[cls]) {
+    var hasCachedColor = !!appColorCache[cls]
+    if (hasCachedColor) {
       detectedAppColor = appColorCache[cls]
     } else {
       detectedAppColor = defaultBarColor
     }
-    if (shouldSample) requestColorSample(!!isSettle)
+    if (shouldSample && (isSettle || !hasCachedColor || activeWindowFullscreen)) {
+      requestColorSample(!!isSettle)
+    }
   }
 
   Timer {
@@ -1829,6 +1834,11 @@ Item {
               root.screensaverActive = false
             }
             root.recomputeTargetAlpha(true, root.colorSampleIsSettle)
+            // Known frosted-glass / floating windows that are already fully on-screen
+            // do not need a second post-animation hyprctl + grim settle pass.
+            if (root.targetBarAlpha < 0.99 && (root.activeWindowFloating || (root.activeWindowX >= monX - 2 && root.activeWindowX + root.activeWindowW <= monX + monWidth + 2))) {
+              settleResyncTimer.stop()
+            }
           } else {
             root.activeWindowClass = ""
             root.activeWindowTitle = ""
@@ -1842,6 +1852,9 @@ Item {
               root.screensaverActive = false
             }
             root.recomputeTargetAlpha(false, false)
+            if (!hasValidClass || !isMatchingWorkspace) {
+              settleResyncTimer.stop()
+            }
           }
         } catch (e) {
           // ignore
@@ -1889,10 +1902,10 @@ Item {
   Connections {
     target: Hyprland
     function onFocusedWorkspaceChanged() {
-      root.scheduleQueryActiveWindow()
+      if (!hyprSocketProc.running) root.scheduleQueryActiveWindow()
     }
     function onActiveToplevelChanged() {
-      root.scheduleQueryActiveWindow()
+      if (!hyprSocketProc.running) root.scheduleQueryActiveWindow()
     }
   }
 
@@ -3127,19 +3140,23 @@ Item {
     )
   }
 
+  readonly property var rightPillGradientExcluded: ({
+    "omarchy.keyboard-layout": true,
+    "omarchy.bluetooth": true,
+    "omarchy.network": true,
+    "omarchy.audio": true,
+    "omarchy.power": true,
+    "omarchy.microphone": true
+  })
+
   function rightPillGradientColor(key) {
     var all = root.layoutWidgets && root.layoutWidgets.sections && root.layoutWidgets.sections.right ? root.layoutWidgets.sections.right : []
     var uncolored = []
-    var excludedFromGradient = [
-      "omarchy.keyboard-layout",
-      "omarchy.bluetooth", "omarchy.network", "omarchy.audio",
-      "omarchy.power", "omarchy.microphone"
-    ]
     for (var i = 0; i < all.length; i++) {
       var k = all[i]
       var ent = root.layoutWidgets.entries ? root.layoutWidgets.entries[k] : null
       var modId = ent ? root.entryId(ent) : ""
-      if (excludedFromGradient.indexOf(modId) === -1) {
+      if (!root.rightPillGradientExcluded[modId]) {
         uncolored.push(k)
       }
     }
@@ -3616,7 +3633,7 @@ Item {
         width: root.vertical ? Style.space(2) : slot.panelIndicatorExtent
         height: root.vertical ? slot.panelIndicatorExtent : Style.space(2)
 
-        layer.enabled: true
+        layer.enabled: visible
         layer.effect: MultiEffect {
           shadowEnabled: true
           shadowColor: Qt.rgba(0, 0, 0, 0.9)

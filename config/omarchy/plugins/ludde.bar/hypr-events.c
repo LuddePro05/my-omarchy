@@ -7,33 +7,40 @@
 #include <sys/socket.h>
 #include <sys/un.h>
 
-static const char *const prefixes[] = {
-    "openwindow>>",
-    "closewindow>>",
-    "destroyworkspace>>",
-    "destroyworkspacev2>>",
-    "activewindow>>",
-    "activewindowv2>>",
-    "fullscreen>>",
-    "workspace>>",
-    "workspacev2>>",
-    "focusedmon>>",
-    "changefloatingmode>>",
-    "movewindow>>",
-    "movewindowv2>>",
-    "activespecial>>",
-    "activespecialv2>>",
-    "moveintogroup>>",
-    "moveoutofgroup>>",
-    "togglegroup>>",
-    "pin>>"
+typedef struct {
+    const char *str;
+    size_t len;
+} Prefix;
+
+#define PFX(s) { s, sizeof(s) - 1 }
+
+static const Prefix prefixes[] = {
+    PFX("openwindow>>"),
+    PFX("closewindow>>"),
+    PFX("destroyworkspace>>"),
+    PFX("destroyworkspacev2>>"),
+    PFX("activewindow>>"),
+    PFX("activewindowv2>>"),
+    PFX("fullscreen>>"),
+    PFX("workspace>>"),
+    PFX("workspacev2>>"),
+    PFX("focusedmon>>"),
+    PFX("changefloatingmode>>"),
+    PFX("movewindow>>"),
+    PFX("movewindowv2>>"),
+    PFX("activespecial>>"),
+    PFX("activespecialv2>>"),
+    PFX("moveintogroup>>"),
+    PFX("moveoutofgroup>>"),
+    PFX("togglegroup>>"),
+    PFX("pin>>")
 };
 #define NUM_PREFIXES (sizeof(prefixes) / sizeof(prefixes[0]))
 
-static int matches_prefix(const char *line) {
+static int matches_prefix(const char *line, size_t line_len) {
     for (size_t i = 0; i < NUM_PREFIXES; i++) {
-        size_t len = strlen(prefixes[i]);
-        if (strncmp(line, prefixes[i], len) == 0) return 1;
+        size_t len = prefixes[i].len;
+        if (line_len >= len && memcmp(line, prefixes[i].str, len) == 0) return 1;
     }
     return 0;
 }
@@ -103,11 +110,14 @@ int main(void) {
         return 1;
     }
 
+    setvbuf(stdout, NULL, _IOLBF, 0);
+
     char *line = NULL;
-    size_t len = 0;
-    while (getline(&line, &len, fp) != -1) {
-        if (matches_prefix(line)) {
-            if (fputs(line, stdout) == EOF || fflush(stdout) == EOF) break;
+    size_t cap = 0;
+    ssize_t nread;
+    while ((nread = getline(&line, &cap, fp)) != -1) {
+        if (matches_prefix(line, (size_t)nread)) {
+            if (fwrite(line, 1, (size_t)nread, stdout) != (size_t)nread || fflush(stdout) == EOF) break;
         }
     }
 

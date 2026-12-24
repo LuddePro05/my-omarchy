@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 #include <unistd.h>
 #include <fcntl.h>
@@ -96,7 +97,9 @@ int main(int argc, char *argv[]) {
     posix_spawn_file_actions_addclose(&actions, pipefd[0]);
     posix_spawn_file_actions_addclose(&actions, pipefd[1]);
 
-    char *const grim_args[] = { "grim", "-g", geom, "-t", "ppm", "-", NULL };
+    char *const grim_args_scaled[] = { "grim", "-s", "0.5", "-g", geom, "-t", "ppm", "-", NULL };
+    char *const grim_args_native[] = { "grim", "-g", geom, "-t", "ppm", "-", NULL };
+    char *const *grim_args = (cap_w >= 400) ? grim_args_scaled : grim_args_native;
     pid_t pid;
     if (posix_spawnp(&pid, "grim", &actions, NULL, grim_args, environ) != 0) {
         posix_spawn_file_actions_destroy(&actions);
@@ -170,17 +173,17 @@ int main(int argc, char *argv[]) {
     }
 
     // 16-step quantization buckets (16 * 16 * 16 = 4096)
-    static unsigned int bucket_counts[4096];
-    static unsigned long long bucket_r[4096];
-    static unsigned long long bucket_g[4096];
-    static unsigned long long bucket_b[4096];
+    static uint32_t bucket_counts[4096];
+    static uint32_t bucket_r[4096];
+    static uint32_t bucket_g[4096];
+    static uint32_t bucket_b[4096];
     memset(bucket_counts, 0, sizeof(bucket_counts));
     memset(bucket_r, 0, sizeof(bucket_r));
     memset(bucket_g, 0, sizeof(bucket_g));
     memset(bucket_b, 0, sizeof(bucket_b));
 
     int max_bucket = 0;
-    unsigned int max_count = 0;
+    uint32_t max_count = 0;
 
     for (size_t i = 0; i < num_pixels; i++) {
         unsigned char r = px[i * 3];

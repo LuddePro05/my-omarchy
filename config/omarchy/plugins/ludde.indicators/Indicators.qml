@@ -494,6 +494,9 @@ BarWidget {
     // their dimmed aura does not stack back up to active brightness.
     readonly property bool iconActive: indicatorSource.item
       ? indicatorSource.item.effectiveActive === true : false
+    // Skip GPU MultiEffect FBO allocation for collapsed inactive indicators
+    // while the bar is not hovered.
+    readonly property bool visuallyExposed: indicatorBlock === "active" || root.revealInactiveIndicators
 
     // The StayAwake mug's rendered ink sits a pixel low in its icon slot.
     // Nudge the glyph (and its aura) back onto the row instead of shifting
@@ -558,7 +561,7 @@ BarWidget {
       // The aura rides the icon's active state: active icons burn with their
       // vibrant three-pass gradient hue at full strength, while revealed
       // inactive icons glow dimmer in their gradient color with a single soft pass.
-      layer.enabled: item !== null && item.visible
+      layer.enabled: item !== null && item.visible && indicatorSlot.visuallyExposed
       layer.effect: Component {
         Item {
           id: indicatorGlowEffect
