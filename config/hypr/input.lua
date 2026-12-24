@@ -66,11 +66,7 @@ hl.config({
     workspace_swipe_distance = 350,
     workspace_swipe_forever = true,
     workspace_swipe_min_speed_to_force = 5,
-    workspace_swipe_cancel_ratio = 0.1,
-    scrolling = {
-      move_snap_to_grid = true,
-      move_snap_cursor = true,
-    },
+    workspace_swipe_cancel_ratio = 0.1
   }
 })
 
@@ -87,13 +83,32 @@ local function get_logical_monitor_width()
   return math.floor(w / scale)
 end
 
--- Ask the adaptive topbar (ludde.bar) to resync immediately + after animation settle
+-- Navigate focus between windows on the active workspace with extra right shift support
+local ws_extra_shift = {}
+local paths = require("default.hypr.paths")
+local EXTRA_SHIFT_STATE_PATH = paths.state_home .. "/omarchy/ws-extra-shift.json"
+
+local function write_extra_shift_state()
+  local parts = {}
+  for ws_id, info in pairs(ws_extra_shift) do
+    if info and info.state then
+      table.insert(parts, string.format('"%s":"%s"', tostring(ws_id), tostring(info.state)))
+    end
+  end
+  local json = "{" .. table.concat(parts, ",") .. "}\n"
+  local f = io.open(EXTRA_SHIFT_STATE_PATH, "w")
+  if f then
+    f:write(json)
+    f:close()
+  end
+end
+
+-- Ask the adaptive topbar (ludde.bar) and matrix indicator to resync
 local function resync_bar()
+  write_extra_shift_state()
   hl.exec_cmd("omarchy-shell -q omarchy.bar resync")
 end
 
--- Navigate focus between windows on the active workspace with extra right shift support
-local ws_extra_shift = {}
 local navigate_focus
 local function navigate_focus_dispatch(dir)
   if navigate_focus then
@@ -104,6 +119,61 @@ local function navigate_focus_dispatch(dir)
 end
 
 _G.navigate_focus = navigate_focus_dispatch
+
+-- Jump to a workspace's blank empty slot to the right of its rightmost window
+_G.focus_workspace_right_blank = function(ws_id)
+  local target_ws = tonumber(ws_id)
+  if not target_ws then return end
+
+  hl.dispatch(hl.dsp.focus({ workspace = tostring(target_ws) }))
+
+  local all_windows = hl.get_windows() or {}
+  local ws_windows = {}
+  for _, w in ipairs(all_windows) do
+    if w and w.workspace and w.workspace.id == target_ws and not w.floating and not w.pinned then
+      table.insert(ws_windows, w)
+    end
+  end
+
+  if #ws_windows == 0 then
+    ws_extra_shift[target_ws] = nil
+    resync_bar()
+    return
+  end
+
+  table.sort(ws_windows, function(a, b)
+    local ax = (a.at and a.at.x) or 0
+    local bx = (b.at and b.at.x) or 0
+    if ax ~= bx then return ax < bx end
+    return (a.at and a.at.y or 0) < (b.at and b.at.y or 0)
+  end)
+
+  local rightmost = ws_windows[#ws_windows]
+  if rightmost and rightmost.address then
+    hl.dispatch(hl.dsp.focus({ window = "address:" .. rightmost.address }))
+    local mon_width = get_logical_monitor_width()
+    local is_fs = (rightmost.fullscreen and rightmost.fullscreen ~= 0) or
+                  (rightmost.size and rightmost.size.x and mon_width > 0 and rightmost.size.x >= mon_width * 0.85)
+    if is_fs then
+      hl.dispatch(hl.dsp.layout("colresize 1.00"))
+      hl.dispatch(hl.dsp.layout("move +col"))
+      ws_extra_shift[target_ws] = {
+        state = "full",
+        was_half = false,
+        address = rightmost.address,
+      }
+    else
+      hl.dispatch(hl.dsp.layout("move +col"))
+      ws_extra_shift[target_ws] = {
+        state = "full",
+        was_half = true,
+        shift = math.floor(mon_width * 0.5),
+        address = rightmost.address,
+      }
+    end
+  end
+  resync_bar()
+end
 
 -- Toggle window between normal column width and fullscreen width (1.0),
 -- inflating to push adjacent windows aside in scrolling layout instead of hiding them.
@@ -180,9 +250,27 @@ _G.toggle_fullscreen_inflate = toggle_fullscreen_inflate
 -- Three-finger vertical swipe switches workspaces up and down
 hl.gesture({ fingers = 3, direction = "vertical", scale = 1.1, action = "workspace" })
 
--- Three-finger horizontal swipe smoothly tracks the scrolling tape 1:1,
--- mimicking the native vertical workspace swipe gesture.
-hl.gesture({ fingers = 3, direction = "horizontal", scale = 1.1, action = "scroll_move" })
+-- Three-finger horizontal swipe moves focus between windows with Apple-style flick physics:
+-- matches the vertical workspace swipe direction and responsiveness, and supports
+-- swiping right into an extra blank space past the rightmost window.
+local stroke_dist_x = 0
+local stroke_steps_taken = 0
+local stroke_target_steps = 0
+local stroke_peak_speed = 0
+local stroke_direction = 0 -- 1 for right, -1 for left
+local stroke_anchor_left = 0
+local stroke_anchor_right = 0
+local last_step_time = 0
+local momentum_session = 0
+
+-- Match Hyprland workspace swipe parameters (workspace_swipe_distance = 350, scale = 1.1)
+local SWIPE_DISTANCE = 318 -- 350 / 1.1
+local MIN_SPEED_TO_FORCE = 5 -- matches workspace_swipe_min_speed_to_force
+local CANCEL_RATIO = 0.1 -- matches workspace_swipe_cancel_ratio
+local COMMIT_THRESHOLD = SWIPE_DISTANCE * CANCEL_RATIO -- ~32px
+local NOISE_DEADZONE = 15
+local MIN_STEP_INTERVAL_MS = 75
+local MOMENTUM_INTERVAL_MS = 85
 
 local function get_window_is_fullscreen(win, mon_width)
   if not win then return false end
@@ -420,6 +508,110 @@ navigate_focus = function(dir)
   end
   resync_bar()
 end
+
+local function handle_stroke_end()
+  local dir = stroke_direction > 0 and "r" or "l"
+  local remaining_steps = stroke_target_steps - stroke_steps_taken
+
+  if remaining_steps > 0 and stroke_direction ~= 0 then
+    local session = momentum_session
+    local function run_momentum(remaining)
+      if remaining <= 0 then return end
+      hl.timer(function()
+        if session ~= momentum_session then return end
+        navigate_focus(dir)
+        run_momentum(remaining - 1)
+      end, { timeout = MOMENTUM_INTERVAL_MS, type = "oneshot" })
+    end
+    run_momentum(remaining_steps)
+  end
+
+  stroke_dist_x = 0
+  stroke_steps_taken = 0
+  stroke_target_steps = 0
+  stroke_peak_speed = 0
+  stroke_direction = 0
+  stroke_anchor_left = 0
+  stroke_anchor_right = 0
+  last_step_time = 0
+end
+
+hl.gesture({
+  fingers = 3,
+  direction = "horizontal",
+  action = {
+    start = function()
+      -- Cancel any active momentum from a previous flick
+      momentum_session = momentum_session + 1
+
+      stroke_dist_x = 0
+      stroke_steps_taken = 0
+      stroke_target_steps = 0
+      stroke_peak_speed = 0
+      stroke_direction = 0
+      last_step_time = 0
+
+      local info = get_layout_info()
+      stroke_anchor_left = info.steps_left
+      stroke_anchor_right = info.steps_right
+    end,
+    update = function(e)
+      if not (e and e.delta and e.delta.x) then return end
+      local dx = e.delta.x
+      local now = (e and e.time_ms) or (os.clock() * 1000)
+      local speed = math.abs(dx)
+
+      -- Decay peak speed gently over time so resting fingers return to 1:1 drag
+      stroke_peak_speed = math.max(speed, stroke_peak_speed * 0.92)
+
+      -- Turnaround detection: if user reverses direction, reset stroke accumulation and re-anchor
+      if (stroke_direction > 0 and dx < -2) or (stroke_direction < 0 and dx > 2) then
+        stroke_dist_x = 0
+        stroke_steps_taken = 0
+        stroke_target_steps = 0
+        stroke_peak_speed = speed
+        stroke_direction = dx > 0 and 1 or -1
+        local info = get_layout_info()
+        stroke_anchor_left = info.steps_left
+        stroke_anchor_right = info.steps_right
+      elseif stroke_direction == 0 and math.abs(dx) > 1 then
+        stroke_direction = dx > 0 and 1 or -1
+      end
+
+      stroke_dist_x = stroke_dist_x + dx
+      local abs_dist = math.abs(stroke_dist_x)
+
+      -- Ignore minor noise under deadzone
+      if abs_dist < NOISE_DEADZONE and stroke_peak_speed < MIN_SPEED_TO_FORCE then
+        return
+      end
+
+      -- Match Hyprland workspace swipe logic:
+      -- Commit step if distance exceeds cancel_ratio threshold (~32px) OR if speed exceeds min_speed_to_force (5)
+      local target_steps = 0
+      if abs_dist >= COMMIT_THRESHOLD or stroke_peak_speed >= MIN_SPEED_TO_FORCE then
+        target_steps = 1 + math.floor(math.max(0, abs_dist - COMMIT_THRESHOLD) / SWIPE_DISTANCE)
+      end
+
+      local max_available = (stroke_dist_x > 0) and stroke_anchor_right or stroke_anchor_left
+      target_steps = math.min(target_steps, max_available)
+      stroke_target_steps = target_steps
+
+      -- Fire steps during contact if target exceeds steps taken, paced at MIN_STEP_INTERVAL_MS
+      if target_steps > stroke_steps_taken and (now - last_step_time >= MIN_STEP_INTERVAL_MS) then
+        if stroke_dist_x > 0 then
+          navigate_focus("r")
+        else
+          navigate_focus("l")
+        end
+        stroke_steps_taken = stroke_steps_taken + 1
+        last_step_time = now
+      end
+    end,
+    finish = handle_stroke_end,
+    ["end"] = handle_stroke_end,
+  },
+})
 
 -- Dynamically manage persistent workspaces and auto-collapse empty middle workspaces:
 -- Workspace 1 can never disappear.

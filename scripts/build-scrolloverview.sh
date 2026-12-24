@@ -12,8 +12,16 @@ INSTALL_PATH="${INSTALL_DIR}/scrolloverview.so"
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/scrolloverview-build.XXXXXX")"
 trap 'rm -rf "${TMP_DIR}"' EXIT
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PATCH_FILE="${SCRIPT_DIR}/../patches/scrolloverview-omarchy.patch"
+
 echo "==> Cloning ${REPO_URL} (${BRANCH})..."
 git clone --depth=1 --branch "${BRANCH}" "${REPO_URL}" "${TMP_DIR}/src"
+
+if [ -f "${PATCH_FILE}" ]; then
+  echo "==> Applying Omarchy custom patch ($(basename "${PATCH_FILE}"))..."
+  git -C "${TMP_DIR}/src" apply "${PATCH_FILE}"
+fi
 
 echo "==> Configuring CMake build against installed Hyprland headers..."
 cmake -S "${TMP_DIR}/src" -B "${TMP_DIR}/build" -DCMAKE_BUILD_TYPE=Release

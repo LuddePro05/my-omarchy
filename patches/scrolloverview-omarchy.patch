@@ -1,0 +1,218 @@
+diff --git a/scrollOverview.cpp b/scrollOverview.cpp
+index 9d932c6..b5aed58 100644
+--- a/scrollOverview.cpp
++++ b/scrollOverview.cpp
+@@ -376,6 +376,13 @@ static CBox getOverviewGlobalBox(CBox globalBox, PHLMONITOR monitor, float scale
+     return getOverviewBox({globalBox.pos() - monitor->m_position, globalBox.size()}, monitor, scale, viewOffset, offset, layout, round);
+ }
+ 
++static Layout::Tiled::CScrollingAlgorithm* overviewScrollingAlgorithmForWorkspace(const PHLWORKSPACE& workspace);
++
++static float overviewZoomGapProgress(PHLMONITOR monitor, float scale) {
++    const float targetScale = std::clamp(ScrollOverview::Config::getScale(monitor), 0.1F, 0.9F);
++    return std::clamp((1.F - scale) / std::max(0.01F, 1.F - targetScale), 0.F, 1.F);
++}
++
+ static CBox getOverviewWindowBox(const PHLWINDOW& window, PHLMONITOR monitor, float scale, const Vector2D& viewOffset, float offset, ScrollOverview::Config::ELayout layout,
+                                  bool round = true, bool includeDecorations = true) {
+     if (!window)
+@@ -385,6 +392,22 @@ static CBox getOverviewWindowBox(const PHLWINDOW& window, PHLMONITOR monitor, fl
+     if (includeDecorations && g_pDecorationPositioner && window->m_ruleApplicator->decorate().valueOrDefault())
+         box.addExtents(g_pDecorationPositioner->getWindowDecorationExtents(window, true));
+ 
++    if (!window->isFloating() && window->m_workspace && scale < 0.999F && window->layoutTarget()) {
++        if (const auto ALGO = overviewScrollingAlgorithmForWorkspace(window->m_workspace);
++            ALGO && ALGO->m_scrollingData && ALGO->m_scrollingData->controller && ALGO->m_scrollingData->controller->isPrimaryHorizontal()) {
++            const auto TDATA = ALGO->dataFor(window->layoutTarget());
++            const auto COL   = TDATA ? TDATA->column.lock() : nullptr;
++            const auto COLIDX = COL ? ALGO->m_scrollingData->idx(COL) : -1;
++            if (COLIDX >= 0) {
++                const auto ANCHORCOL = ALGO->currentColumn();
++                const auto ANCHORIDX = ANCHORCOL ? std::max<int64_t>(0, ALGO->m_scrollingData->idx(ANCHORCOL)) : 0;
++                const double COLGAP  = sc<double>(ScrollOverview::Config::getWorkspaceGap(monitor)) * overviewZoomGapProgress(monitor, scale);
++                const double DIRSIGN = ALGO->m_scrollingData->controller->isReversed() ? -1.0 : 1.0;
++                box.x += sc<double>(COLIDX - ANCHORIDX) * COLGAP * DIRSIGN;
++            }
++        }
++    }
++
+     return getOverviewGlobalBox(box, monitor, scale, viewOffset, offset, layout, round);
+ }
+ 
+@@ -883,7 +906,8 @@ static double clampOverviewScrollingOffset(Layout::Tiled::CScrollingAlgorithm* a
+     if (!algo || !algo->m_scrollingData)
+         return offset;
+ 
+-    const double MAXOFFSET = std::max(0.0, algo->m_scrollingData->maxWidth() - algo->primaryViewportSize());
++    // Allow scrolling one full viewport past the rightmost window onto the blank right slot.
++    const double MAXOFFSET = std::max(0.0, algo->m_scrollingData->maxWidth());
+     return std::clamp(offset, 0.0, MAXOFFSET);
+ }
+ 
+@@ -1222,6 +1246,32 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
+         if (scrollingPanPointerDown)
+             updateScrollingPan();
+ 
++        // Shift overview workspace focus smoothly to whichever workspace the cursor moves onto.
++        if (!dragPendingPrimary && !resizePointerDown && !scrollingPanPointerDown && !dragActiveWindow && !resizeActiveWindow &&
++            !submapMouseClickPending && !(viewOffset && viewOffset->isBeingAnimated())) {
++            const uint64_t NOWMS = Time::millis(Time::steadyNow());
++            if (NOWMS >= lastHoverFocusTimeMs + 260 && lastMousePosLocal.distanceSq(lastHoverFocusMouseLocal) >= 36.0) {
++                size_t     hoveredIdx = viewportCurrentWorkspace;
++                const auto HOVEREDWS  = workspaceAtOverviewPoint(lastMousePosLocal, &hoveredIdx);
++                if (HOVEREDWS && hoveredIdx < images.size() && hoveredIdx != viewportCurrentWorkspace) {
++                    viewportCurrentWorkspace = hoveredIdx;
++                    closeOnWindow.reset();
++                    if (const auto it = rememberedSelection.find(Workspace::selector(*HOVEREDWS)); it != rememberedSelection.end()) {
++                        const auto rememberedWindow = getOverviewWindowToShow(it->second.lock());
++                        if (rememberedWindow && rememberedWindow->m_workspace == HOVEREDWS && shouldShowOverviewWindow(rememberedWindow))
++                            closeOnWindow = rememberedWindow;
++                    }
++                    if (!closeOnWindow)
++                        closeOnWindow = windowClosestToWorkspaceCenter(viewportCurrentWorkspace);
++                    if (pMonitor && pMonitor->m_activeWorkspace != HOVEREDWS)
++                        changeOverviewWorkspace(pMonitor.lock(), HOVEREDWS);
++                    lastHoverFocusMouseLocal = lastMousePosLocal;
++                    lastHoverFocusTimeMs     = NOWMS;
++                    damage();
++                }
++            }
++        }
++
+         //  highlightHoverDebug();
+     };
+ 
+@@ -2610,7 +2660,12 @@ PHLWORKSPACE CScrollOverview::workspaceAtOverviewPoint(const Vector2D& point, si
+                                                                 workspaceOverviewOffset(workspaceIdx, activeWorkspaceIndex(), getWorkspaceRenderedPitch(MONITOR, scale->value(), layout)),
+                                                                 layout);
+ 
+-        if (WORKSPACEBOX.containsPoint(point)) {
++        const bool ONSTRIP = isWorkspaceScrolling(wimg->pWorkspace) &&
++            (layout == ScrollOverview::Config::ELayout::HORIZONTAL ?
++                 point.x >= WORKSPACEBOX.x && point.x <= WORKSPACEBOX.x + WORKSPACEBOX.width :
++                 point.y >= WORKSPACEBOX.y && point.y <= WORKSPACEBOX.y + WORKSPACEBOX.height);
++
++        if (WORKSPACEBOX.containsPoint(point) || ONSTRIP) {
+             if (hoveredWorkspaceIdx)
+                 *hoveredWorkspaceIdx = workspaceIdx;
+ 
+@@ -2732,6 +2787,32 @@ void CScrollOverview::selectHoveredWorkspace() {
+         changeOverviewWorkspace(pMonitor.lock(), WORKSPACE);
+     }
+ 
++    // If clicking the blank dark card to the right of an occupied scrolling workspace,
++    // shift the scrolling tape right onto that blank slot.
++    if (workspaceIdx < images.size() && !windowAtOverviewCursor()) {
++        if (const auto ALGO = overviewScrollingAlgorithmForWorkspace(WORKSPACE);
++            ALGO && ALGO->m_scrollingData && ALGO->m_scrollingData->controller && ALGO->m_scrollingData->controller->isPrimaryHorizontal()) {
++            const auto MONITOR = pMonitor.lock();
++            const auto ACTIVEIDX = activeWorkspaceIndex();
++            const auto PITCH = getWorkspaceRenderedPitch(MONITOR, scale->value(), layout);
++            const auto WORKSPACEOFFSET = workspaceOverviewOffset(workspaceIdx, ACTIVEIDX, PITCH);
++            bool   hasTiled     = false;
++            double maxRightEdge = -1e9;
++            for (const auto& wref : images[workspaceIdx]->windows) {
++                const auto W = getOverviewWindowToShow(wref.lock());
++                if (!shouldShowOverviewWindow(W) || W->isFloating())
++                    continue;
++                hasTiled = true;
++                const auto WB = getOverviewWindowBox(W, MONITOR, scale->value(), viewOffset->value(), WORKSPACEOFFSET, layout, true, false);
++                maxRightEdge  = std::max(maxRightEdge, WB.x + WB.width);
++            }
++            if (hasTiled && lastMousePosLocal.x > maxRightEdge) {
++                ALGO->m_scrollingData->controller->setOffset(ALGO->m_scrollingData->maxWidth());
++                ALGO->m_scrollingData->recalculate();
++            }
++        }
++    }
++
+     damage();
+ }
+ 
+@@ -4456,33 +4537,60 @@ void CScrollOverview::renderWorkspaceBackground(PHLMONITOR monitor, size_t works
+         return;
+ 
+     const auto WORKSPACEOFFSET = workspaceOverviewOffset(workspaceIdx, activeIdx, workspacePitch);
+-    const auto WORKSPACEBOX     = getOverviewWorkspaceBox(monitor, renderScale, viewOffset->value(), WORKSPACEOFFSET, layout);
+-    const auto WORKSPACEALPHA   = workspaceOverviewAlpha(workspaceIdx);
+-
+-    if (!overviewBoxIntersectsMonitor(WORKSPACEBOX, monitor))
+-        return;
++    const auto WORKSPACEBOX    = getOverviewWorkspaceBox(monitor, renderScale, viewOffset->value(), WORKSPACEOFFSET, layout);
++    const auto USABLEBOX       = getOverviewWorkspaceUsableBox(workspaceImage->pWorkspace, monitor, renderScale, viewOffset->value(), WORKSPACEOFFSET, layout);
++    const auto WORKSPACEALPHA  = workspaceOverviewAlpha(workspaceIdx);
+ 
+     const auto workspace         = workspaceImage->pWorkspace;
+     const bool WASVISIBLE        = workspace->visible();
+     const bool WASFORCERENDERING = workspace->m_forceRendering;
+     workspace->setVisible(true);
+-    workspace->m_forceRendering  = true;
++    workspace->m_forceRendering = true;
+ 
+     auto restoreWorkspaceState = Hyprutils::Utils::CScopeGuard([workspace, WASVISIBLE, WASFORCERENDERING] {
+         workspace->setVisible(WASVISIBLE);
+         workspace->m_forceRendering = WASFORCERENDERING;
+     });
+ 
+-    renderOverviewWorkspaceShadow(monitor, WORKSPACEBOX, renderScale, WORKSPACEALPHA);
++    bool   hasVisibleWindows = false;
++    bool   hasVisibleTiled   = false;
++    double maxRightEdge      = USABLEBOX.x;
++    for (const auto& wref : workspaceImage->windows) {
++        const auto W = getOverviewWindowToShow(wref.lock());
++        if (!shouldShowOverviewWindow(W))
++            continue;
++        hasVisibleWindows = true;
++        if (!W->isFloating()) {
++            hasVisibleTiled = true;
++            const auto WB   = getOverviewWindowBox(W, monitor, renderScale, viewOffset->value(), WORKSPACEOFFSET, layout, true, false);
++            maxRightEdge    = std::max(maxRightEdge, WB.x + WB.width);
++        }
++    }
+ 
+-    if (ScrollOverview::Config::getBlur(pMonitor.lock()) && wallpaperMode != 1 && WORKSPACEALPHA > 0.001F)
+-        OverviewRender::queueBlur(g_pHyprRenderer->context(), WORKSPACEBOX, 0, 2.F, WORKSPACEALPHA, false);
++    if (overviewBoxIntersectsMonitor(WORKSPACEBOX, monitor)) {
++        renderOverviewWorkspaceShadow(monitor, WORKSPACEBOX, renderScale, WORKSPACEALPHA);
+ 
+-    if (wallpaperMode != 0 && WORKSPACEALPHA > 0.001F)
+-        renderWallpaperLayers(monitor, WORKSPACEBOX, renderScale, now, WORKSPACEALPHA);
++        if (wallpaperMode != 0 && WORKSPACEALPHA > 0.001F)
++            renderWallpaperLayers(monitor, WORKSPACEBOX, renderScale, now, WORKSPACEALPHA);
+ 
+-    if (WORKSPACEALPHA >= 0.999F)
+-        renderWidgetLayers(monitor, WORKSPACEBOX, renderScale, now);
++        if (WORKSPACEALPHA >= 0.999F)
++            renderWidgetLayers(monitor, WORKSPACEBOX, renderScale, now);
++    }
++
++    if (ScrollOverview::Config::getBlur(pMonitor.lock()) && wallpaperMode != 1 && WORKSPACEALPHA > 0.001F) {
++        if (!hasVisibleWindows) {
++            // Empty workspace row: render the sleek dark blank card aligned to usable area.
++            if (overviewBoxIntersectsMonitor(USABLEBOX, monitor))
++                OverviewRender::queueBlur(g_pHyprRenderer->context(), USABLEBOX, 0, 2.F, WORKSPACEALPHA, false);
++        } else if (hasVisibleTiled && isWorkspaceScrolling(workspace)) {
++            // Occupied scrolling workspace: no dark card behind windows (zero artifact),
++            // plus one matching dark blank card to the right of the rightmost window.
++            const double GAPPX = sc<double>(ScrollOverview::Config::getWorkspaceGap(monitor)) * overviewZoomGapProgress(monitor, renderScale) * renderScale * monitor->m_scale;
++            const CBox   BLANKRIGHTBOX{maxRightEdge + GAPPX, USABLEBOX.y, USABLEBOX.width, USABLEBOX.height};
++            if (overviewBoxIntersectsMonitor(BLANKRIGHTBOX, monitor))
++                OverviewRender::queueBlur(g_pHyprRenderer->context(), BLANKRIGHTBOX, 0, 2.F, WORKSPACEALPHA, false);
++        }
++    }
+ }
+ 
+ void CScrollOverview::renderWorkspaceLive(PHLMONITOR monitor, size_t workspaceIdx, size_t activeIdx, float workspacePitch, float renderScale, int wallpaperMode, const Time::steady_tp& now) {
+diff --git a/scrollOverview.hpp b/scrollOverview.hpp
+index c92d23e..02a5cf1 100644
+--- a/scrollOverview.hpp
++++ b/scrollOverview.hpp
+@@ -327,6 +327,8 @@ class CScrollOverview : public IOverview {
+     bool                             swipe = false;
+ 
+     uint32_t                         lastScrollStepTimeMs = 0;      // event time of the last discrete scroll step, for scroll_event_delay throttling
++    Vector2D                         lastHoverFocusMouseLocal = {};
++    uint64_t                         lastHoverFocusTimeMs     = 0;
+ 
+     double                           trackpadScrollAccum          = 0.0;
+     bool                             trackpadWorkspaceFollowing   = false;
