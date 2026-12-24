@@ -255,7 +255,7 @@ BarWidget {
       // Match the visual breathing room between adjacent center-pill widgets
       // (e.g. elsewhen <-> omacontrol) when indicators are shown, while taking
       // zero width when collapsed.
-      readonly property real edgeGap: contentWidth > 0 ? Style.space(4) : 0
+      readonly property real edgeGap: contentWidth > 0 ? Style.space(2) : 0
 
       implicitWidth: contentWidth + edgeGap
       implicitHeight: Math.max(activeHorizontalBlock.implicitHeight, inactiveHorizontalArea.implicitHeight)
