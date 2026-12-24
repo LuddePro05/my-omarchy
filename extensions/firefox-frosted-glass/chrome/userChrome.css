@@ -28,13 +28,16 @@
   --toolbar-text-color: var(--omarchy-fg) !important;
   --toolbar-color: var(--omarchy-fg) !important;
 
-  --chrome-content-separator-color: rgba(var(--omarchy-fg-rgb), 0.06) !important;
+  --chrome-content-separator-color: transparent !important;
+  --tabs-navbar-shadow-size: 0px !important;
+  --content-area-shadow: none !important;
   --tabpanel-background-color: var(--omarchy-bg) !important;
 
   /* Sidebar & Vertical Tabs (identical base surface for seamless glass) */
   --sidebar-background-color: var(--omarchy-bg) !important;
   --sidebar-text-color: var(--omarchy-fg) !important;
-  --sidebar-border-color: rgba(var(--omarchy-fg-rgb), 0.06) !important;
+  --sidebar-border-color: transparent !important;
+  --sidebar-box-shadow: none !important;
   --lwt-sidebar-background-color: var(--omarchy-bg) !important;
   --lwt-sidebar-text-color: var(--omarchy-fg) !important;
   --background-color-canvas: var(--omarchy-bg) !important;
@@ -110,19 +113,24 @@ window#main-window:not([inFullscreen]),
 .browserContainer {
   background-color: transparent !important;
   background-image: none !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 /* --- Top Toolbox & Nav Bar ------------------------------------------------ */
 #navigator-toolbox {
   background-color: var(--omarchy-bg) !important;
   background-image: none !important;
-  border-bottom: 1px solid rgba(var(--omarchy-fg-rgb), 0.06) !important;
+  border: none !important;
+  border-bottom: none !important;
   box-shadow: none !important;
 }
 
 #navigator-toolbox:-moz-window-inactive {
   background-color: var(--omarchy-bg) !important;
-  border-bottom-color: rgba(var(--omarchy-fg-rgb), 0.05) !important;
+  border: none !important;
+  border-bottom: none !important;
   box-shadow: none !important;
 }
 
@@ -271,7 +279,8 @@ toolbarbutton.toolbarbutton-1[checked="true"] > .toolbarbutton-icon {
 sidebar-main {
   background-color: var(--omarchy-bg) !important;
   background-image: none !important;
-  border-inline-end: 1px solid rgba(var(--omarchy-fg-rgb), 0.06) !important;
+  border: none !important;
+  border-inline-end: none !important;
   box-shadow: none !important;
 }
 
@@ -283,18 +292,24 @@ sidebar-main {
 
 #sidebar-box {
   background-color: var(--omarchy-bg) !important;
-  border-inline-end: 1px solid rgba(var(--omarchy-fg-rgb), 0.06) !important;
+  border: none !important;
+  border-inline-end: none !important;
+  box-shadow: none !important;
 }
 
 #sidebar-header {
   background-color: transparent !important;
-  border-bottom: 1px solid rgba(var(--omarchy-fg-rgb), 0.06) !important;
+  border: none !important;
+  border-bottom: none !important;
 }
 
-#sidebar-splitter {
+#sidebar-splitter,
+.sidebar-splitter,
+#vertical-pinned-tabs-splitter,
+#sidebar-tools-and-extensions-splitter {
   background-color: transparent !important;
   border: none !important;
-  width: 2px !important;
+  box-shadow: none !important;
 }
 
 /* Vertical Tab Items */
