@@ -204,6 +204,20 @@ hl.window_rule({ match = { float = false, workspace = "f[1]s[false]" }, border_s
 o.window({ tag = "default-opacity" }, { opacity = "1 0.84" })
 o.window({ tag = "transparent-window" }, { opacity = "1 0.84" })
 
+-- Terminals, Herdr, and AI Agents frosted glass transparency (slightly frosted even when focused, solid in fullscreen)
+hl.window_rule({
+  match = { tag = "terminal" },
+  opacity = "0.84 0.78 1.0",
+})
+hl.window_rule({
+  match = { class = "(Alacritty|kitty|foot|com\\.mitchellh\\.ghostty|org\\.wezfurlong\\.wezterm|org\\.omarchy\\.agent|org\\.omarchy\\.btop|herdr|TUI\\..*)" },
+  opacity = "0.84 0.78 1.0",
+})
+hl.window_rule({
+  match = { initial_class = "(Alacritty|kitty|foot|com\\.mitchellh\\.ghostty|org\\.wezfurlong\\.wezterm|org\\.omarchy\\.agent|org\\.omarchy\\.btop|herdr|TUI\\..*)" },
+  opacity = "0.84 0.78 1.0",
+})
+
 -- VS Code frosted glass transparency (evaluated after transparent-window so active state stays glassy)
 hl.window_rule({
   match = { class = "(com\\.microsoft\\.VSCode|code-url-handler|[cC]ode)" },

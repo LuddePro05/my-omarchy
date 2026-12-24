@@ -165,7 +165,7 @@ fi
 echo "📁 Deploying configurations into ~/.config..."
 mkdir -p "$HOME/.config" "$HOME/.config/hypr" "$HOME/.config/omarchy/backgrounds" "$HOME/.config/omarchy/branding" "$HOME/.config/omarchy/plugins"
 
-for item in alacritty autostart btop Code eza fastfetch fontconfig ghostty git gtk-4.0 herdr imv kitty mise nvim obsidian owe papersize starship-powerline-dir.c starship.toml Typora user-dirs.dirs xournalpp environment.d chromium-flags.conf brave-flags.conf; do
+for item in alacritty autostart btop Code eza fastfetch fontconfig foot ghostty git gtk-4.0 herdr imv kitty mise nvim obsidian owe papersize starship-powerline-dir.c starship.toml Typora user-dirs.dirs xournalpp environment.d chromium-flags.conf brave-flags.conf; do
   if [ -e "$SCRIPT_DIR/config/$item" ]; then
     cp -a "$SCRIPT_DIR/config/$item" "$HOME/.config/"
   fi

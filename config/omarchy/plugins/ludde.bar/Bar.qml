@@ -1493,12 +1493,12 @@ Item {
       return
     }
 
-    // Firefox / Zen (matches looknfeel.lua 0.80 active frosted glass opacity)
+    // Firefox / Zen (matches looknfeel.lua 0.82 active frosted glass opacity)
     if (cls.indexOf("firefox") !== -1 || cls.indexOf("zen") !== -1 || cls.indexOf("librewolf") !== -1) {
       sampleColorTimer.stop()
       colorSamplePending = false
       detectedAppColor = defaultBarColor
-      targetBarAlpha = 0.80
+      targetBarAlpha = 0.82
       return
     }
 
@@ -1529,12 +1529,24 @@ Item {
       return
     }
 
-    // Terminal (frosted glass matching theme)
-    if (cls === "alacritty" || cls === "org.omarchy.agent" || cls === "kitty" || cls === "foot" || cls === "ghostty" || cls === "wezterm") {
+    // Terminals, Herdr, and AI Agents (matches looknfeel.lua 0.84 active frosted glass opacity)
+    if (
+      cls === "alacritty" ||
+      cls === "kitty" ||
+      cls === "foot" ||
+      cls === "ghostty" ||
+      cls === "com.mitchellh.ghostty" ||
+      cls === "wezterm" ||
+      cls === "org.wezfurlong.wezterm" ||
+      cls === "org.omarchy.agent" ||
+      cls === "org.omarchy.btop" ||
+      cls.indexOf("herdr") !== -1 ||
+      cls.indexOf("tui.") === 0
+    ) {
       sampleColorTimer.stop()
       colorSamplePending = false
       detectedAppColor = defaultBarColor
-      targetBarAlpha = 0.54
+      targetBarAlpha = 0.84
       return
     }
 
@@ -1975,6 +1987,26 @@ Item {
 
     function resync(): void {
       root.scheduleResync()
+    }
+
+    function debugState(): string {
+      var mon = Hyprland.focusedMonitor
+      return JSON.stringify({
+        cls: root.activeWindowClass,
+        title: root.activeWindowTitle,
+        alpha: root.targetBarAlpha,
+        detected: String(root.detectedAppColor),
+        bg: String(root.background),
+        pillBg: String(root.pillBackground),
+        defaultBar: String(root.defaultBarColor),
+        transparent: root.transparent,
+        winRect: [root.activeWindowX, root.activeWindowY, root.activeWindowW, root.activeWindowH],
+        monRect: [root.activeMonitorX, root.activeMonitorY, root.activeMonitorW, root.activeMonitorH],
+        monRaw: mon ? { w: mon.width, h: mon.height, scale: mon.scale, x: mon.x, y: mon.y, ws: mon.activeWorkspace ? mon.activeWorkspace.id : null } : null,
+        wsId: root.currentWorkspaceId,
+        floating: root.activeWindowFloating,
+        fs: root.activeWindowFullscreen
+      })
     }
   }
 
