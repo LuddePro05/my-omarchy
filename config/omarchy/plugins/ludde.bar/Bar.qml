@@ -2768,11 +2768,14 @@ Item {
     property string region: ""
     property string fixedEdge: "start"
 
+    readonly property int pillPad: Style.space(8)
     readonly property bool hasContent: moduleList.listRows.length > 0
+    readonly property real listWidth: moduleList.width > 0 ? moduleList.width : moduleList.implicitWidth
+    readonly property real listHeight: moduleList.height > 0 ? moduleList.height : moduleList.implicitHeight
     visible: hasContent
 
-    implicitWidth: hasContent ? (root.vertical ? root.barSize : (moduleList.implicitWidth + Style.space(16))) : 0
-    implicitHeight: hasContent ? (root.vertical ? (moduleList.implicitHeight + Style.space(16)) : root.barSize) : 0
+    implicitWidth: hasContent ? (root.vertical ? root.barSize : (Math.round(listWidth) + pillPad * 2)) : 0
+    implicitHeight: hasContent ? (root.vertical ? (Math.round(listHeight) + pillPad * 2) : root.barSize) : 0
 
     width: implicitWidth
     height: implicitHeight
@@ -2795,6 +2798,10 @@ Item {
       z: 0
     }
 
+    // Anchor the layout to its fixedEdge (left for LeftModules, right for RightModules)
+    // instead of centerIn: parent. Centering shifts every widget during tray/drawer
+    // animations while moduleList.width catches up to implicitWidth, causing the pill
+    // and tray hover boundary to vibrate.
     ModuleList {
       id: moduleList
       window: pillRoot.window
@@ -2802,7 +2809,16 @@ Item {
       keys: pillRoot.keys
       region: pillRoot.region
       fixedEdge: pillRoot.fixedEdge
-      anchors.centerIn: parent
+      anchors.left: !root.vertical && pillRoot.fixedEdge !== "end" ? parent.left : undefined
+      anchors.leftMargin: !root.vertical && pillRoot.fixedEdge !== "end" ? pillRoot.pillPad : 0
+      anchors.right: !root.vertical && pillRoot.fixedEdge === "end" ? parent.right : undefined
+      anchors.rightMargin: !root.vertical && pillRoot.fixedEdge === "end" ? pillRoot.pillPad : 0
+      anchors.top: root.vertical && pillRoot.fixedEdge !== "end" ? parent.top : undefined
+      anchors.topMargin: root.vertical && pillRoot.fixedEdge !== "end" ? pillRoot.pillPad : 0
+      anchors.bottom: root.vertical && pillRoot.fixedEdge === "end" ? parent.bottom : undefined
+      anchors.bottomMargin: root.vertical && pillRoot.fixedEdge === "end" ? pillRoot.pillPad : 0
+      anchors.verticalCenter: !root.vertical ? parent.verticalCenter : undefined
+      anchors.horizontalCenter: root.vertical ? parent.horizontalCenter : undefined
       z: 1
     }
   }
