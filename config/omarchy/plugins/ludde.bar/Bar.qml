@@ -2002,7 +2002,26 @@ Item {
         monRaw: mon ? { w: mon.width, h: mon.height, scale: mon.scale, x: mon.x, y: mon.y, ws: mon.activeWorkspace ? mon.activeWorkspace.id : null } : null,
         wsId: root.currentWorkspaceId,
         floating: root.activeWindowFloating,
-        fs: root.activeWindowFullscreen
+        fs: root.activeWindowFullscreen,
+        barHoverCount: root.barHoverCount,
+        centerSectionRevealHeld: root.centerSectionRevealHeld,
+        centerHoverRevealSuppressed: root.centerHoverRevealSuppressed,
+        indicators: (function() {
+          var items = root.moduleWidgets("ludde.indicators")
+          return items.map(function(it) {
+            return {
+              barHoverReveal: it.barHoverReveal,
+              revealInactive: it.revealInactiveIndicators,
+              iw: it.implicitWidth,
+              w: it.width,
+              vis: it.visible,
+              hasBar: !!it.bar,
+              barRevealed: it.bar ? it.bar.centerSectionRevealHeld : null,
+              hasShellRoot: !!it.shellRoot,
+              activeIds: it.activeIndicatorIds
+            }
+          })
+        })()
       })
     }
   }
