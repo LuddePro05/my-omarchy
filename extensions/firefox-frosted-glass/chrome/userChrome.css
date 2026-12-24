@@ -138,12 +138,30 @@ window#main-window:not([inFullscreen]),
 #nav-bar {
   padding-block: 3px !important;
   padding-inline: 6px !important;
+  border-bottom: none !important;
+  box-shadow: none !important;
 }
 
 #PersonalToolbar {
-  border-top: 1px solid rgba(var(--omarchy-fg-rgb), 0.05) !important;
+  border-top: none !important;
+  border-bottom: none !important;
+  box-shadow: none !important;
   padding-block: 2px !important;
   color: var(--omarchy-fg-dim) !important;
+  justify-content: safe center !important;
+}
+
+#personal-bookmarks,
+#PlacesToolbar {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  justify-content: safe center !important;
+}
+
+#PlacesToolbarItems {
+  display: flex !important;
+  justify-content: safe center !important;
+  margin-inline: auto !important;
 }
 
 /* --- Toolbar Buttons ------------------------------------------------------ */

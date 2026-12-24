@@ -238,18 +238,13 @@ hl.window_rule({
   opacity = "0.88 0.82 1.0",
 })
 
--- Firefox / Zen frosted glass transparency (even frosted glass across chrome & content, solid in fullscreen and PiP)
+-- Firefox / Zen frosted glass transparency (only on default New Tab / start search page; solid when browsing)
 hl.window_rule({
-  match = { class = "([fF]irefox|org\\.mozilla\\.firefox|zen|librewolf)" },
+  match = {
+    class = "([fF]irefox|org\\.mozilla\\.firefox|zen|librewolf)",
+    title = "^(Mozilla Firefox( Private Browsing|\\s*\\(Privat surfning\\))?|(New Tab|Ny flik|Firefox Home)( — | - )Mozilla Firefox|Zen Browser|LibreWolf)$",
+  },
   opacity = "0.82 0.76 1.0",
-})
-hl.window_rule({
-  match = { initial_class = "([fF]irefox|org\\.mozilla\\.firefox|zen|librewolf)" },
-  opacity = "0.82 0.76 1.0",
-})
-hl.window_rule({
-  match = { class = "([fF]irefox|org\\.mozilla\\.firefox|zen|librewolf)", title = "(Picture.?in.?[Pp]icture)" },
-  opacity = "1.0 1.0 1.0",
 })
 
 -- Obsidian frosted glass transparency (pronounced frosted glass effect, solid in fullscreen)
