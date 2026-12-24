@@ -11,7 +11,7 @@ index 1e51dfc..17e2457 100644
  file(GLOB_RECURSE SRC "*.cpp")
  
 diff --git a/scrollOverview.cpp b/scrollOverview.cpp
-index 9d932c6..705ad11 100644
+index 9d932c6..4c85cd6 100644
 --- a/scrollOverview.cpp
 +++ b/scrollOverview.cpp
 @@ -376,6 +376,37 @@ static CBox getOverviewGlobalBox(CBox globalBox, PHLMONITOR monitor, float scale
@@ -180,7 +180,7 @@ index 9d932c6..705ad11 100644
              if (hoveredWorkspaceIdx)
                  *hoveredWorkspaceIdx = workspaceIdx;
  
-@@ -2732,6 +2859,32 @@ void CScrollOverview::selectHoveredWorkspace() {
+@@ -2732,6 +2859,34 @@ void CScrollOverview::selectHoveredWorkspace() {
          changeOverviewWorkspace(pMonitor.lock(), WORKSPACE);
      }
  
@@ -206,6 +206,8 @@ index 9d932c6..705ad11 100644
 +            if (hasTiled && lastMousePosLocal.x > maxRightEdge) {
 +                ALGO->m_scrollingData->controller->setOffset(ALGO->m_scrollingData->maxWidth());
 +                ALGO->m_scrollingData->recalculate();
++                closeOnWindow.reset();
++                focusSyncedFromWorkspaceKey.clear();
 +            }
 +        }
 +    }
@@ -213,7 +215,78 @@ index 9d932c6..705ad11 100644
      damage();
  }
  
-@@ -4456,33 +4609,60 @@ void CScrollOverview::renderWorkspaceBackground(PHLMONITOR monitor, size_t works
+@@ -3327,13 +3482,17 @@ bool CScrollOverview::moveScrollingColumnSelection(bool next) {
+     if (!ALGO || !ALGO->m_scrollingData || ALGO->m_scrollingData->columns.empty())
+         return false;
+ 
+-    if (!closeOnWindow || closeOnWindow->m_workspace != WORKSPACEIMAGE->pWorkspace || !shouldShowOverviewWindow(closeOnWindow.lock()) || closeOnWindow->isFloating())
++    const bool PRIMARYHORIZONTAL = ALGO->m_scrollingData->controller && ALGO->m_scrollingData->controller->isPrimaryHorizontal();
++    const bool ONBLANKRIGHT      = PRIMARYHORIZONTAL && ALGO->m_scrollingData->maxWidth() > 1.0 &&
++        ALGO->m_scrollingData->controller->getOffset() >= ALGO->m_scrollingData->maxWidth() - 10.0;
++
++    if (!ONBLANKRIGHT && (!closeOnWindow || closeOnWindow->m_workspace != WORKSPACEIMAGE->pWorkspace || !shouldShowOverviewWindow(closeOnWindow.lock()) || closeOnWindow->isFloating()))
+         syncSelectionToViewport();
+ 
+-    const auto CURRENT = getOverviewWindowToShow(closeOnWindow.lock());
++    const auto CURRENT     = ONBLANKRIGHT ? PHLWINDOW{} : getOverviewWindowToShow(closeOnWindow.lock());
+     const auto CURRENTDATA = CURRENT && CURRENT->layoutTarget() ? ALGO->dataFor(CURRENT->layoutTarget()) : nullptr;
+     const auto CURRENTCOL  = CURRENTDATA ? CURRENTDATA->column.lock() : ALGO->currentColumn();
+-    if (!CURRENTCOL)
++    if (!ONBLANKRIGHT && !CURRENTCOL)
+         return false;
+ 
+     const auto firstWindowInColumn = [&](const SP<Layout::Tiled::SColumnData>& column) -> PHLWINDOW {
+@@ -3360,7 +3519,9 @@ bool CScrollOverview::moveScrollingColumnSelection(bool next) {
+             columns.emplace_back(column);
+     }
+ 
+-    const bool PRIMARYHORIZONTAL = ALGO->m_scrollingData->controller && ALGO->m_scrollingData->controller->isPrimaryHorizontal();
++    if (columns.empty())
++        return false;
++
+     std::ranges::sort(columns, [PRIMARYHORIZONTAL](const auto& a, const auto& b) {
+         const auto getColumnPosition = [PRIMARYHORIZONTAL](const auto& column) {
+             if (!column || column->targetDatas.empty() || !column->targetDatas[0])
+@@ -3372,12 +3533,38 @@ bool CScrollOverview::moveScrollingColumnSelection(bool next) {
+         return getColumnPosition(a) < getColumnPosition(b);
+     });
+ 
++    if (ONBLANKRIGHT) {
++        if (next)
++            return true;
++
++        const auto TARGETCOL = columns.back();
++        const auto WINDOW    = firstWindowInColumn(TARGETCOL);
++        if (!WINDOW)
++            return false;
++
++        ALGO->m_scrollingData->centerOrFitCol(TARGETCOL);
++        ALGO->m_scrollingData->recalculate();
++        closeOnWindow = WINDOW;
++        rememberSelection(WINDOW);
++        syncFocusedSelection();
++        damage();
++        return true;
++    }
++
+     const auto CURRENTIT = std::ranges::find(columns, CURRENTCOL);
+     if (CURRENTIT == columns.end())
+         return false;
+ 
+     const auto CURRENTIDX = sc<int64_t>(std::distance(columns.begin(), CURRENTIT));
+     const auto TARGETIDX  = CURRENTIDX + (next ? 1 : -1);
++    if (TARGETIDX == sc<int64_t>(columns.size()) && next && PRIMARYHORIZONTAL) {
++        ALGO->m_scrollingData->controller->setOffset(ALGO->m_scrollingData->maxWidth());
++        ALGO->m_scrollingData->recalculate();
++        closeOnWindow.reset();
++        focusSyncedFromWorkspaceKey.clear();
++        damage();
++        return true;
++    }
+     if (TARGETIDX < 0 || TARGETIDX >= sc<int64_t>(columns.size()))
+         return false;
+ 
+@@ -4456,33 +4643,60 @@ void CScrollOverview::renderWorkspaceBackground(PHLMONITOR monitor, size_t works
          return;
  
      const auto WORKSPACEOFFSET = workspaceOverviewOffset(workspaceIdx, activeIdx, workspacePitch);
@@ -263,13 +336,13 @@ index 9d932c6..705ad11 100644
 -        renderWallpaperLayers(monitor, WORKSPACEBOX, renderScale, now, WORKSPACEALPHA);
 +        if (wallpaperMode != 0 && WORKSPACEALPHA > 0.001F)
 +            renderWallpaperLayers(monitor, WORKSPACEBOX, renderScale, now, WORKSPACEALPHA);
- 
--    if (WORKSPACEALPHA >= 0.999F)
--        renderWidgetLayers(monitor, WORKSPACEBOX, renderScale, now);
++
 +        if (WORKSPACEALPHA >= 0.999F)
 +            renderWidgetLayers(monitor, WORKSPACEBOX, renderScale, now);
 +    }
-+
+ 
+-    if (WORKSPACEALPHA >= 0.999F)
+-        renderWidgetLayers(monitor, WORKSPACEBOX, renderScale, now);
 +    if (ScrollOverview::Config::getBlur(pMonitor.lock()) && wallpaperMode != 1 && WORKSPACEALPHA > 0.001F) {
 +        if (!hasVisibleWindows) {
 +            // Empty workspace row: render the sleek dark blank card aligned to usable area.
@@ -287,6 +360,32 @@ index 9d932c6..705ad11 100644
  }
  
  void CScrollOverview::renderWorkspaceLive(PHLMONITOR monitor, size_t workspaceIdx, size_t activeIdx, float workspacePitch, float renderScale, int wallpaperMode, const Time::steady_tp& now) {
+@@ -5340,7 +5554,24 @@ void CScrollOverview::close(ECloseMode mode) {
+         });
+     };
+ 
+-    if (!PRESERVEMONITORSTATE && !closeOnWindow && (!SELECTEDWORKSPACE || SELECTEDWORKSPACE == pMonitor->m_activeWorkspace)) {
++    const bool CLOSING_ON_BLANK_RIGHT = [&]() {
++        if (PRESERVEMONITORSTATE || !SELECTEDWORKSPACE)
++            return false;
++        const auto ALGO = overviewScrollingAlgorithmForWorkspace(SELECTEDWORKSPACE);
++        return ALGO && ALGO->m_scrollingData && ALGO->m_scrollingData->controller &&
++            ALGO->m_scrollingData->controller->isPrimaryHorizontal() &&
++            ALGO->m_scrollingData->maxWidth() > 1.0 &&
++            ALGO->m_scrollingData->controller->getOffset() >= ALGO->m_scrollingData->maxWidth() - 10.0;
++    }();
++
++    if (CLOSING_ON_BLANK_RIGHT) {
++        closeOnWindow.reset();
++        focusSyncedFromWorkspaceKey.clear();
++        if (const auto ALGO = overviewScrollingAlgorithmForWorkspace(SELECTEDWORKSPACE); ALGO && ALGO->m_scrollingData && ALGO->m_scrollingData->controller) {
++            ALGO->m_scrollingData->controller->setOffset(ALGO->m_scrollingData->maxWidth());
++            ALGO->m_scrollingData->recalculate();
++        }
++    } else if (!PRESERVEMONITORSTATE && !closeOnWindow && (!SELECTEDWORKSPACE || SELECTEDWORKSPACE == pMonitor->m_activeWorkspace)) {
+         const auto FOCUSEDWINDOW = getOverviewWindowToShow(Desktop::focusState()->window());
+         if (!SELECTEDWORKSPACE || (FOCUSEDWINDOW && FOCUSEDWINDOW->m_workspace == SELECTEDWORKSPACE))
+             closeOnWindow = FOCUSEDWINDOW;
 diff --git a/scrollOverview.hpp b/scrollOverview.hpp
 index c92d23e..02a5cf1 100644
 --- a/scrollOverview.hpp

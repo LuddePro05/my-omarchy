@@ -332,7 +332,7 @@ BarWidget {
       root.focusWorkspace(wsId)
       return
     }
-    root.bar.run("hyprctl dispatch " + Util.shellQuote("if _G.focus_workspace_right_blank then _G.focus_workspace_right_blank(" + wsId + ") else hl.dsp.focus({ workspace = \"" + wsId + "\" }) end"))
+    root.bar.run("hyprctl dispatch " + Util.shellQuote("function() if _G.focus_workspace_right_blank then _G.focus_workspace_right_blank(" + wsId + ") else hl.dispatch(hl.dsp.focus({ workspace = \"" + wsId + "\" })) end end"))
   }
 
   property real wheelAccumulator: 0

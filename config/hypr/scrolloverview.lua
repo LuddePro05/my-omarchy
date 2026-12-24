@@ -73,12 +73,25 @@ hl.define_submap("scrolloverview", function()
   hl.bind("l", hl.plugin.scrolloverview.navigate("right"))
   hl.bind("k", hl.plugin.scrolloverview.navigate("up"))
   hl.bind("j", hl.plugin.scrolloverview.navigate("down"))
-  hl.bind("return", hl.plugin.scrolloverview.overview("off"))
-  hl.bind("escape", hl.plugin.scrolloverview.overview("off"))
+  hl.bind("return", function()
+    hl.plugin.scrolloverview.overview("off")
+    if _G.sync_extra_shift_from_layout then
+      hl.timer(_G.sync_extra_shift_from_layout, { timeout = 80, type = "oneshot" })
+    end
+  end)
+  hl.bind("escape", function()
+    hl.plugin.scrolloverview.overview("off")
+    if _G.sync_extra_shift_from_layout then
+      hl.timer(_G.sync_extra_shift_from_layout, { timeout = 80, type = "oneshot" })
+    end
+  end)
   hl.bind("mouse:272", function()
     hl.plugin.scrolloverview.overview("select")
     hl.plugin.scrolloverview.window("select")
     hl.plugin.scrolloverview.overview("off")
+    if _G.sync_extra_shift_from_layout then
+      hl.timer(_G.sync_extra_shift_from_layout, { timeout = 80, type = "oneshot" })
+    end
   end, { mouse = true })
   hl.bind("mouse:274", hl.plugin.scrolloverview.window("close"), { mouse = true })
   hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })

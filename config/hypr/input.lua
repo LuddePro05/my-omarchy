@@ -175,8 +175,58 @@ _G.focus_workspace_right_blank = function(ws_id)
   resync_bar()
 end
 
+-- Sync ws_extra_shift after overview closes so the 3x3 matrix, swipe-left, and
+-- auto-sizing know when the scrolling tape landed on the blank right space.
+_G.sync_extra_shift_from_layout = function()
+  local ws = hl.get_active_workspace()
+  local ws_id = ws and ws.id
+  if not ws_id then return end
+
+  local all_windows = hl.get_windows() or {}
+  local ws_windows = {}
+  for _, w in ipairs(all_windows) do
+    if w and w.workspace and w.workspace.id == ws_id and not w.floating and not w.pinned then
+      table.insert(ws_windows, w)
+    end
+  end
+
+  if #ws_windows == 0 then
+    ws_extra_shift[ws_id] = nil
+    resync_bar()
+    return
+  end
+
+  table.sort(ws_windows, function(a, b)
+    local ax = (a.at and a.at.x) or 0
+    local bx = (b.at and b.at.x) or 0
+    if ax ~= bx then return ax < bx end
+    return (a.at and a.at.y or 0) < (b.at and b.at.y or 0)
+  end)
+
+  local rightmost = ws_windows[#ws_windows]
+  local mon_width = get_logical_monitor_width()
+  local right_edge = ((rightmost.at and rightmost.at.x) or 0) + ((rightmost.size and rightmost.size.x) or 0)
+
+  if right_edge <= 10 then
+    ws_extra_shift[ws_id] = {
+      state = "full",
+      was_half = false,
+      address = rightmost.address,
+    }
+  elseif right_edge <= mon_width * 0.60 then
+    ws_extra_shift[ws_id] = {
+      state = "half",
+      was_half = true,
+      shift = math.floor(mon_width * 0.5),
+      address = rightmost.address,
+    }
+  else
+    ws_extra_shift[ws_id] = nil
+  end
+  resync_bar()
+end
+
 -- Toggle window between normal column width and fullscreen width (1.0),
--- inflating to push adjacent windows aside in scrolling layout instead of hiding them.
 local previous_window_states = {}
 
 local function toggle_fullscreen_inflate()
