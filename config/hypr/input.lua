@@ -892,7 +892,7 @@ local function handle_window_spawned(win)
         if w and not w.floating then
           local mon_w = mon_width
           local cur_ratio = (w.size and w.size.x and mon_w > 0) and (w.size.x / mon_w) or 0
-          if target_ratio == 1.0 or math.abs(cur_ratio - target_ratio) > 0.08 then
+          if math.abs(cur_ratio - target_ratio) > 0.05 then
             hl.dispatch(hl.dsp.focus({ window = "address:" .. win_addr }))
             hl.dispatch(hl.dsp.layout(string.format("colresize %.2f", target_ratio)))
             hl.dispatch(hl.dsp.layout(fit_method))

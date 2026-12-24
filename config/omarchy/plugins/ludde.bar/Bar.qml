@@ -1546,7 +1546,7 @@ Item {
       sampleColorTimer.stop()
       colorSamplePending = false
       detectedAppColor = defaultBarColor
-      targetBarAlpha = 0.86
+      targetBarAlpha = 0.89
       return
     }
 

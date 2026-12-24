@@ -218,16 +218,18 @@ hl.window_rule({
   opacity = "0.84 0.78 1.0",
 })
 
--- Prevent backdrop-blur / ARGB surface flickering on OpenGL/EGL (egui/winit) and Qt6 Quick apps
+-- Prevent initial-frame / backdrop-blur flickering on OpenGL/EGL (egui/winit) and Qt6 Quick apps
 hl.window_rule({
   match = { class = "(omacalc|omacut|omawrite|omaview|plain|signed|monologue|hype|ai\\.storyteller\\..*|artcraft.*)" },
   no_blur = true,
   opaque = true,
+  no_anim = true,
 })
 hl.window_rule({
   match = { initial_class = "(omacalc|omacut|omawrite|omaview|plain|signed|monologue|hype|ai\\.storyteller\\..*|artcraft.*)" },
   no_blur = true,
   opaque = true,
+  no_anim = true,
 })
 
 -- VS Code frosted glass transparency (evaluated after transparent-window so active state stays glassy)
@@ -275,3 +277,5 @@ hl.layer_rule({ match = { namespace = "omarchy-notifications" }, blur = true, ig
 hl.layer_rule({ match = { namespace = "omarchy-bar" }, blur = true, blur_popups = true, ignore_alpha = 0.32 })
 hl.layer_rule({ match = { namespace = "omarchy-dock" }, blur = true, ignore_alpha = 0.32 })
 hl.layer_rule({ match = { namespace = "^(omarchy-menu|omarchy-keyboard-panel|omarchy-clipboard|omarchy-emojis|omarchy-image-selector|omarchy-polkit|omarchy-reminders|omarchy-network-qr|omarchy-dock-apps)$" }, blur = true, ignore_alpha = 0.32, dim_around = true })
+
+
