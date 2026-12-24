@@ -60,7 +60,7 @@
 
 hl.config({
   general = {
-    gaps_in = 16,
+    gaps_in = 0,
     gaps_out = 0,
     border_size = 0,
     layout = "scrolling",
@@ -140,11 +140,11 @@ hl.animation({
   style = "popin 96%",
 })
 
--- Fast, responsive window tiling moves (replaces 800ms global fallback)
+-- Fast, responsive window tiling moves (matching Apple-style vertical workspace curve)
 hl.animation({
   leaf = "windowsMove",
   enabled = true,
-  speed = 2.2,
+  speed = 2.6,
   bezier = "easeOutExpo",
 })
 
@@ -210,12 +210,24 @@ hl.window_rule({
   opacity = "0.84 0.78 1.0",
 })
 hl.window_rule({
-  match = { class = "(Alacritty|kitty|foot|com\\.mitchellh\\.ghostty|org\\.wezfurlong\\.wezterm|org\\.omarchy\\.agent|org\\.omarchy\\.btop|herdr|TUI\\..*)" },
+  match = { class = "(Alacritty|kitty|foot|org\\.codeberg\\.dnkl\\.foot|com\\.mitchellh\\.ghostty|org\\.wezfurlong\\.wezterm|org\\.omarchy\\.herdr|org\\.omarchy\\.agent|org\\.omarchy\\.btop|org\\.omarchy\\.terminal|.*herdr.*|TUI\\..*)" },
   opacity = "0.84 0.78 1.0",
 })
 hl.window_rule({
-  match = { initial_class = "(Alacritty|kitty|foot|com\\.mitchellh\\.ghostty|org\\.wezfurlong\\.wezterm|org\\.omarchy\\.agent|org\\.omarchy\\.btop|herdr|TUI\\..*)" },
+  match = { initial_class = "(Alacritty|kitty|foot|org\\.codeberg\\.dnkl\\.foot|com\\.mitchellh\\.ghostty|org\\.wezfurlong\\.wezterm|org\\.omarchy\\.herdr|org\\.omarchy\\.agent|org\\.omarchy\\.btop|org\\.omarchy\\.terminal|.*herdr.*|TUI\\..*)" },
   opacity = "0.84 0.78 1.0",
+})
+
+-- Prevent backdrop-blur / ARGB surface flickering on OpenGL/EGL (egui/winit) and Qt6 Quick apps
+hl.window_rule({
+  match = { class = "(omacalc|omacut|omawrite|omaview|plain|signed|monologue|hype|ai\\.storyteller\\..*|artcraft.*)" },
+  no_blur = true,
+  opaque = true,
+})
+hl.window_rule({
+  match = { initial_class = "(omacalc|omacut|omawrite|omaview|plain|signed|monologue|hype|ai\\.storyteller\\..*|artcraft.*)" },
+  no_blur = true,
+  opaque = true,
 })
 
 -- VS Code frosted glass transparency (evaluated after transparent-window so active state stays glassy)
