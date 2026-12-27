@@ -11,10 +11,18 @@ index 1e51dfc..17e2457 100644
  file(GLOB_RECURSE SRC "*.cpp")
  
 diff --git a/scrollOverview.cpp b/scrollOverview.cpp
-index 9d932c6..e190ec0 100644
+index 9d932c6..b007332 100644
 --- a/scrollOverview.cpp
 +++ b/scrollOverview.cpp
-@@ -376,6 +376,43 @@ static CBox getOverviewGlobalBox(CBox globalBox, PHLMONITOR monitor, float scale
+@@ -36,6 +36,7 @@
+ #include <hyprland/src/layout/target/Target.hpp>
+ #include <hyprland/src/layout/algorithm/tiled/scrolling/ScrollingAlgorithm.hpp>
+ #include <hyprland/src/desktop/state/GlobalWindowController.hpp>
++#include <hyprland/src/pointer/PointerController.hpp>
+ #include <hyprland/src/pointer/cursor/CursorShapeOverrideController.hpp>
+ #include <hyprland/src/desktop/state/FocusState.hpp>
+ #include <hyprland/src/desktop/view/Group.hpp>
+@@ -376,6 +377,43 @@ static CBox getOverviewGlobalBox(CBox globalBox, PHLMONITOR monitor, float scale
      return getOverviewBox({globalBox.pos() - monitor->m_position, globalBox.size()}, monitor, scale, viewOffset, offset, layout, round);
  }
  
@@ -58,7 +66,7 @@ index 9d932c6..e190ec0 100644
  static CBox getOverviewWindowBox(const PHLWINDOW& window, PHLMONITOR monitor, float scale, const Vector2D& viewOffset, float offset, ScrollOverview::Config::ELayout layout,
                                   bool round = true, bool includeDecorations = true) {
      if (!window)
-@@ -385,6 +422,21 @@ static CBox getOverviewWindowBox(const PHLWINDOW& window, PHLMONITOR monitor, fl
+@@ -385,6 +423,21 @@ static CBox getOverviewWindowBox(const PHLWINDOW& window, PHLMONITOR monitor, fl
      if (includeDecorations && g_pDecorationPositioner && window->m_ruleApplicator->decorate().valueOrDefault())
          box.addExtents(g_pDecorationPositioner->getWindowDecorationExtents(window, true));
  
@@ -80,7 +88,7 @@ index 9d932c6..e190ec0 100644
      return getOverviewGlobalBox(box, monitor, scale, viewOffset, offset, layout, round);
  }
  
-@@ -883,7 +935,8 @@ static double clampOverviewScrollingOffset(Layout::Tiled::CScrollingAlgorithm* a
+@@ -883,7 +936,8 @@ static double clampOverviewScrollingOffset(Layout::Tiled::CScrollingAlgorithm* a
      if (!algo || !algo->m_scrollingData)
          return offset;
  
@@ -90,7 +98,29 @@ index 9d932c6..e190ec0 100644
      return std::clamp(offset, 0.0, MAXOFFSET);
  }
  
-@@ -1222,6 +1275,116 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
+@@ -1116,7 +1170,9 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
+         PMONITOR && PMONITOR->m_activeWorkspace ? getOverviewWindowToShow(Fullscreen::controller()->getFullscreenWindow(PMONITOR->m_activeWorkspace)) : PHLWINDOW{};
+     emitFullscreenVisibilityState(initialFullscreenWindow ? initialFullscreenWindow : Desktop::focusState()->window(), true);
+ 
+-    lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
++    lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
++    lastHoverFocusMouseLocal = lastMousePosLocal;
++    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
+ 
+     auto onMouseMove = [this](Vector2D, Event::SCallbackInfo& info) {
+         if (info.cancelled)
+@@ -1144,7 +1200,9 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
+         const float    DRAGTHRESHOLD         = ScrollOverview::Config::getDragThreshold(pMonitor.lock()) * (pMonitor ? pMonitor->m_scale : 1.F);
+         const float    DRAGTHRESHOLDSQ       = std::pow(DRAGTHRESHOLD, 2);
+ 
+-        lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
++        lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
++    lastHoverFocusMouseLocal = lastMousePosLocal;
++    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
+ 
+         const auto beginScrollingPanAtPoint = [&](const Vector2D& point) {
+             auto WORKSPACE = workspaceAtOverviewPoint(point);
+@@ -1222,6 +1280,138 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
          if (scrollingPanPointerDown)
              updateScrollingPan();
  
@@ -100,103 +130,125 @@ index 9d932c6..e190ec0 100644
 +        //   shifting the tape or moving the cursor, completely eliminating ping-pong oscillation.
 +        // - Off-screen/clipped windows, the blank right card, and different workspace rows
 +        //   shift into center and gently place the cursor at the center of that newly focused
-+        //   slot so it never immediately re-triggers a neighboring window.
-+        if (!dragPendingPrimary && !resizePointerDown && !scrollingPanPointerDown && !dragActiveWindow && !resizeActiveWindow &&
-+            !submapMouseClickPending && !(viewOffset && viewOffset->isBeingAnimated())) {
-+            const uint64_t NOWMS   = Time::millis(Time::steadyNow());
-+            const auto     MONITOR = pMonitor.lock();
-+            const auto     warpCursorToCenterOfMonitor = [&](const PHLWORKSPACE& ws) {
-+                if (!MONITOR)
-+                    return;
-+                const auto ALGO   = overviewScrollingAlgorithmForWorkspace(ws);
-+                const auto USABLE = ALGO ? ALGO->usableArea() : CBox{Vector2D{}, MONITOR->m_size};
-+                const Vector2D CENTER_GLOBAL = MONITOR->m_position + USABLE.pos() + USABLE.size() * 0.5;
-+                Config::Actions::moveCursor(CENTER_GLOBAL);
-+                lastMousePosLocal        = getOverviewMousePosLocal(MONITOR);
++        //   slot using PointerController::warpTo (no re-entrant simulateMouseMovement),
++        //   while pausing hover-focus until zoom, workspace, and strip animations settle.
++        if (!warpingHoverCursor && !dragPendingPrimary && !resizePointerDown && !scrollingPanPointerDown && !dragActiveWindow && !resizeActiveWindow &&
++            !submapMouseClickPending) {
++            const auto MONITOR           = pMonitor.lock();
++            const bool SCALE_ANIMATING   = scale && scale->isBeingAnimated();
++            const bool VIEW_ANIMATING    = viewOffset && viewOffset->isBeingAnimated();
++            const bool WS_CHANGE_PENDING = MONITOR && MONITOR->m_activeWorkspace && MONITOR->m_activeWorkspace != startedOn;
++            bool       STRIP_ANIMATING   = false;
++            if (viewportCurrentWorkspace < images.size() && images[viewportCurrentWorkspace]) {
++                for (const auto& wref : images[viewportCurrentWorkspace]->windows) {
++                    const auto W = getOverviewWindowToShow(wref.lock());
++                    if (shouldShowOverviewWindow(W) && !W->isFloating() && W->positionAnimation()->isBeingAnimated()) {
++                        STRIP_ANIMATING = true;
++                        break;
++                    }
++                }
++            }
++
++            if (VIEW_ANIMATING || WS_CHANGE_PENDING || STRIP_ANIMATING) {
 +                lastHoverFocusMouseLocal = lastMousePosLocal;
-+                lastHoverFocusTimeMs     = NOWMS;
-+            };
++            } else if (MONITOR && !SCALE_ANIMATING) {
++                const uint64_t NOWMS = Time::millis(Time::steadyNow());
++                const auto     warpCursorToCenterOfMonitor = [&](const PHLWORKSPACE& ws) {
++                    if (!MONITOR)
++                        return;
++                    const auto     ALGO          = overviewScrollingAlgorithmForWorkspace(ws);
++                    const auto     USABLE        = ALGO ? ALGO->usableArea() : CBox{Vector2D{}, MONITOR->m_size};
++                    const Vector2D CENTER_GLOBAL = MONITOR->m_position + USABLE.pos() + USABLE.size() * 0.5;
++                    warpingHoverCursor           = true;
++                    auto clearWarpGuard          = Hyprutils::Utils::CScopeGuard([this] { warpingHoverCursor = false; });
++                    lastHoverFocusTimeMs         = NOWMS;
++                    if (Pointer::pointerController())
++                        Pointer::pointerController()->warpTo(CENTER_GLOBAL, true);
++                    lastMousePosLocal        = getOverviewMousePosLocal(MONITOR);
++                    lastHoverFocusMouseLocal = lastMousePosLocal;
++                };
 +
-+            if (MONITOR && NOWMS >= lastHoverFocusTimeMs + 220 && lastMousePosLocal.distanceSq(lastHoverFocusMouseLocal) >= 36.0) {
-+                size_t     hoveredIdx = viewportCurrentWorkspace;
-+                const auto HOVEREDWS  = workspaceAtOverviewPoint(lastMousePosLocal, &hoveredIdx);
-+                if (HOVEREDWS && hoveredIdx < images.size()) {
-+                    if (hoveredIdx != viewportCurrentWorkspace) {
-+                        viewportCurrentWorkspace = hoveredIdx;
-+                        closeOnWindow.reset();
-+                        if (const auto it = rememberedSelection.find(Workspace::selector(*HOVEREDWS)); it != rememberedSelection.end()) {
-+                            const auto rememberedWindow = getOverviewWindowToShow(it->second.lock());
-+                            if (rememberedWindow && rememberedWindow->m_workspace == HOVEREDWS && shouldShowOverviewWindow(rememberedWindow))
-+                                closeOnWindow = rememberedWindow;
-+                        }
-+                        if (!closeOnWindow)
-+                            closeOnWindow = windowClosestToWorkspaceCenter(viewportCurrentWorkspace);
-+                        if (pMonitor && pMonitor->m_activeWorkspace != HOVEREDWS)
-+                            changeOverviewWorkspace(MONITOR, HOVEREDWS);
-+                        warpCursorToCenterOfMonitor(HOVEREDWS);
-+                        damage();
-+                    } else if (const auto ALGO = overviewScrollingAlgorithmForWorkspace(HOVEREDWS);
-+                               ALGO && ALGO->m_scrollingData && ALGO->m_scrollingData->controller && ALGO->m_scrollingData->controller->isPrimaryHorizontal()) {
-+                        const auto ACTIVEIDX       = activeWorkspaceIndex();
-+                        const auto PITCH           = getWorkspaceRenderedPitch(MONITOR, scale->value(), layout);
-+                        const auto WORKSPACEOFFSET = workspaceOverviewOffset(hoveredIdx, ACTIVEIDX, PITCH);
-+                        size_t     winWsIdx        = hoveredIdx;
-+                        const auto HOVEREDWIN      = windowAtOverviewPoint(lastMousePosLocal, &winWsIdx);
-+                        const bool ONBLANK         = ALGO->m_scrollingData->maxWidth() > 1.0 &&
-+                            ALGO->m_scrollingData->controller->getOffset() >= ALGO->m_scrollingData->maxWidth() - 10.0;
++                if (NOWMS >= lastHoverFocusTimeMs + 220 && lastMousePosLocal.distanceSq(lastHoverFocusMouseLocal) >= 36.0) {
++                    size_t     hoveredIdx = viewportCurrentWorkspace;
++                    const auto HOVEREDWS  = workspaceAtOverviewPoint(lastMousePosLocal, &hoveredIdx);
++                    if (HOVEREDWS && hoveredIdx < images.size()) {
++                        if (hoveredIdx != viewportCurrentWorkspace) {
++                            viewportCurrentWorkspace = hoveredIdx;
++                            closeOnWindow.reset();
++                            if (const auto it = rememberedSelection.find(Workspace::selector(*HOVEREDWS)); it != rememberedSelection.end()) {
++                                const auto rememberedWindow = getOverviewWindowToShow(it->second.lock());
++                                if (rememberedWindow && rememberedWindow->m_workspace == HOVEREDWS && shouldShowOverviewWindow(rememberedWindow))
++                                    closeOnWindow = rememberedWindow;
++                            }
++                            if (!closeOnWindow)
++                                closeOnWindow = windowClosestToWorkspaceCenter(viewportCurrentWorkspace);
++                            if (pMonitor && pMonitor->m_activeWorkspace != HOVEREDWS)
++                                changeOverviewWorkspace(MONITOR, HOVEREDWS);
++                            warpCursorToCenterOfMonitor(HOVEREDWS);
++                            damage();
++                        } else if (const auto ALGO = overviewScrollingAlgorithmForWorkspace(HOVEREDWS);
++                                   ALGO && ALGO->m_scrollingData && ALGO->m_scrollingData->controller && ALGO->m_scrollingData->controller->isPrimaryHorizontal()) {
++                            const auto ACTIVEIDX       = activeWorkspaceIndex();
++                            const auto PITCH           = getWorkspaceRenderedPitch(MONITOR, scale->value(), layout);
++                            const auto WORKSPACEOFFSET = workspaceOverviewOffset(hoveredIdx, ACTIVEIDX, PITCH);
++                            size_t     winWsIdx        = hoveredIdx;
++                            const auto HOVEREDWIN      = windowAtOverviewPoint(lastMousePosLocal, &winWsIdx);
++                            const bool ONBLANK         = ALGO->m_scrollingData->maxWidth() > 1.0 &&
++                                ALGO->m_scrollingData->controller->getOffset() >= ALGO->m_scrollingData->maxWidth() - 10.0;
 +
-+                        if (HOVEREDWIN && !HOVEREDWIN->isFloating() && HOVEREDWIN->m_workspace == HOVEREDWS && HOVEREDWIN->layoutTarget()) {
-+                            const auto TDATA      = ALGO->dataFor(HOVEREDWIN->layoutTarget());
-+                            const auto COL        = TDATA ? TDATA->column.lock() : nullptr;
-+                            const auto HOVEREDBOX = getOverviewWindowBox(HOVEREDWIN, MONITOR, scale->value(), viewOffset->value(), WORKSPACEOFFSET, layout, true, false);
-+                            const bool ALREADY_VISIBLE =
-+                                HOVEREDBOX.x >= -4.0 && (HOVEREDBOX.x + HOVEREDBOX.width) <= (MONITOR->m_transformedSize.x + 4.0);
++                            if (HOVEREDWIN && !HOVEREDWIN->isFloating() && HOVEREDWIN->m_workspace == HOVEREDWS && HOVEREDWIN->layoutTarget()) {
++                                const auto TDATA      = ALGO->dataFor(HOVEREDWIN->layoutTarget());
++                                const auto COL        = TDATA ? TDATA->column.lock() : nullptr;
++                                const auto HOVEREDBOX = getOverviewWindowBox(HOVEREDWIN, MONITOR, scale->value(), viewOffset->value(), WORKSPACEOFFSET, layout, true, false);
++                                const bool ALREADY_VISIBLE =
++                                    HOVEREDBOX.x >= -4.0 && (HOVEREDBOX.x + HOVEREDBOX.width) <= (MONITOR->m_transformedSize.x + 4.0);
 +
-+                            if (ALREADY_VISIBLE && !ONBLANK) {
-+                                // Window is already fully visible (e.g. halved pair): focus in place without
-+                                // shifting the scrolling tape or warping the cursor.
-+                                if (closeOnWindow.lock() != HOVEREDWIN) {
-+                                    ALGO->inhibitScroll();
-+                                    auto uninhibit = Hyprutils::Utils::CScopeGuard([ALGO] { ALGO->uninhibitScroll(); });
++                                if (ALREADY_VISIBLE && !ONBLANK) {
++                                    // Window is already fully visible (e.g. halved pair): focus in place without
++                                    // shifting the scrolling tape or warping the cursor.
++                                    if (closeOnWindow.lock() != HOVEREDWIN) {
++                                        ALGO->inhibitScroll();
++                                        auto uninhibit = Hyprutils::Utils::CScopeGuard([ALGO] { ALGO->uninhibitScroll(); });
++                                        closeOnWindow = HOVEREDWIN;
++                                        rememberSelection(HOVEREDWIN);
++                                        syncFocusedSelection();
++                                        lastHoverFocusMouseLocal = lastMousePosLocal;
++                                        lastHoverFocusTimeMs     = NOWMS;
++                                        damage();
++                                    }
++                                } else if (COL && (COL != ALGO->currentColumn() || ONBLANK)) {
++                                    // Window is clipped/off-screen (or returning from blank slot): center it and
++                                    // place cursor at its center so it cannot bounce into a neighbor.
++                                    ALGO->m_scrollingData->centerCol(COL);
++                                    ALGO->m_scrollingData->recalculate();
 +                                    closeOnWindow = HOVEREDWIN;
 +                                    rememberSelection(HOVEREDWIN);
 +                                    syncFocusedSelection();
-+                                    lastHoverFocusMouseLocal = lastMousePosLocal;
-+                                    lastHoverFocusTimeMs     = NOWMS;
++                                    warpCursorToCenterOfMonitor(HOVEREDWS);
 +                                    damage();
 +                                }
-+                            } else if (COL && (COL != ALGO->currentColumn() || ONBLANK)) {
-+                                // Window is clipped/off-screen (or returning from blank slot): center it and
-+                                // place cursor at its center so it cannot bounce into a neighbor.
-+                                ALGO->m_scrollingData->centerCol(COL);
-+                                ALGO->m_scrollingData->recalculate();
-+                                closeOnWindow = HOVEREDWIN;
-+                                rememberSelection(HOVEREDWIN);
-+                                syncFocusedSelection();
-+                                warpCursorToCenterOfMonitor(HOVEREDWS);
-+                                damage();
-+                            }
-+                        } else if (!HOVEREDWIN) {
-+                            const auto USABLEBOX = getOverviewWorkspaceUsableBox(HOVEREDWS, MONITOR, scale->value(), viewOffset->value(), WORKSPACEOFFSET, layout);
-+                            bool   hasTiled     = false;
-+                            double maxRightEdge = -1e9;
-+                            for (const auto& wref : images[hoveredIdx]->windows) {
-+                                const auto W = getOverviewWindowToShow(wref.lock());
-+                                if (!shouldShowOverviewWindow(W) || W->isFloating())
-+                                    continue;
-+                                hasTiled = true;
-+                                const auto WB = getOverviewWindowBox(W, MONITOR, scale->value(), viewOffset->value(), WORKSPACEOFFSET, layout, true, false);
-+                                maxRightEdge  = std::max(maxRightEdge, WB.x + WB.width);
-+                            }
-+                            const double GAPPX = overviewColumnGapLogical(MONITOR, scale->value()) * scale->value() * MONITOR->m_scale;
-+                            const CBox   BLANKRIGHTBOX{maxRightEdge + GAPPX, USABLEBOX.y, USABLEBOX.width, USABLEBOX.height};
-+                            if (hasTiled && BLANKRIGHTBOX.containsPoint(lastMousePosLocal) && !ONBLANK) {
-+                                ALGO->m_scrollingData->controller->setOffset(ALGO->m_scrollingData->maxWidth());
-+                                ALGO->m_scrollingData->recalculate();
-+                                closeOnWindow.reset();
-+                                focusSyncedFromWorkspaceKey.clear();
-+                                warpCursorToCenterOfMonitor(HOVEREDWS);
-+                                damage();
++                            } else if (!HOVEREDWIN) {
++                                const auto USABLEBOX = getOverviewWorkspaceUsableBox(HOVEREDWS, MONITOR, scale->value(), viewOffset->value(), WORKSPACEOFFSET, layout);
++                                bool   hasTiled     = false;
++                                double maxRightEdge = -1e9;
++                                for (const auto& wref : images[hoveredIdx]->windows) {
++                                    const auto W = getOverviewWindowToShow(wref.lock());
++                                    if (!shouldShowOverviewWindow(W) || W->isFloating())
++                                        continue;
++                                    hasTiled = true;
++                                    const auto WB = getOverviewWindowBox(W, MONITOR, scale->value(), viewOffset->value(), WORKSPACEOFFSET, layout, true, false);
++                                    maxRightEdge  = std::max(maxRightEdge, WB.x + WB.width);
++                                }
++                                const double GAPPX = overviewColumnGapLogical(MONITOR, scale->value()) * scale->value() * MONITOR->m_scale;
++                                const CBox   BLANKRIGHTBOX{maxRightEdge + GAPPX, USABLEBOX.y, USABLEBOX.width, USABLEBOX.height};
++                                if (hasTiled && BLANKRIGHTBOX.containsPoint(lastMousePosLocal) && !ONBLANK) {
++                                    ALGO->m_scrollingData->controller->setOffset(ALGO->m_scrollingData->maxWidth());
++                                    ALGO->m_scrollingData->recalculate();
++                                    closeOnWindow.reset();
++                                    focusSyncedFromWorkspaceKey.clear();
++                                    warpCursorToCenterOfMonitor(HOVEREDWS);
++                                    damage();
++                                }
 +                            }
 +                        }
 +                    }
@@ -207,7 +259,62 @@ index 9d932c6..e190ec0 100644
          //  highlightHoverDebug();
      };
  
-@@ -2610,7 +2773,12 @@ PHLWORKSPACE CScrollOverview::workspaceAtOverviewPoint(const Vector2D& point, si
+@@ -1230,7 +1420,9 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
+             return;
+ 
+         info.cancelled    = true;
+-        lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
++        lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
++    lastHoverFocusMouseLocal = lastMousePosLocal;
++    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
+         requestInputFrame();
+     };
+ 
+@@ -1395,7 +1587,9 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
+         };
+ 
+         if (event.button == MAIN_BUTTON) {
+-            lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
++            lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
++    lastHoverFocusMouseLocal = lastMousePosLocal;
++    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
+ 
+             if (event.state == WL_POINTER_BUTTON_STATE_PRESSED) {
+                 if (beginSubmapMouseClickPending(event.button))
+@@ -1415,7 +1609,9 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
+         }
+ 
+         if (event.button == SECONDARY_DRAG_BUTTON && !INVERT_DRAG_MODE) {
+-            lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
++            lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
++    lastHoverFocusMouseLocal = lastMousePosLocal;
++    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
+ 
+             if (event.state == WL_POINTER_BUTTON_STATE_PRESSED) {
+                 if (beginSubmapMouseClickPending(event.button))
+@@ -1451,7 +1647,9 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
+         }
+ 
+         if (event.button == RESIZE_BUTTON) {
+-            lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
++            lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
++    lastHoverFocusMouseLocal = lastMousePosLocal;
++    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
+ 
+             if (event.state == WL_POINTER_BUTTON_STATE_PRESSED) {
+                 beginSubmapMouseClickPending(event.button);
+@@ -1496,7 +1694,9 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
+         if (event.button != SECONDARY_DRAG_BUTTON || !INVERT_DRAG_MODE)
+             return;
+ 
+-        lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
++        lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
++    lastHoverFocusMouseLocal = lastMousePosLocal;
++    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
+ 
+         if (event.state == WL_POINTER_BUTTON_STATE_PRESSED) {
+             if (beginSubmapMouseClickPending(event.button))
+@@ -2610,7 +2810,12 @@ PHLWORKSPACE CScrollOverview::workspaceAtOverviewPoint(const Vector2D& point, si
                                                                  workspaceOverviewOffset(workspaceIdx, activeWorkspaceIndex(), getWorkspaceRenderedPitch(MONITOR, scale->value(), layout)),
                                                                  layout);
  
@@ -221,7 +328,29 @@ index 9d932c6..e190ec0 100644
              if (hoveredWorkspaceIdx)
                  *hoveredWorkspaceIdx = workspaceIdx;
  
-@@ -2732,6 +2900,34 @@ void CScrollOverview::selectHoveredWorkspace() {
+@@ -2707,7 +2912,9 @@ bool CScrollOverview::selectOverviewWindow(PHLWINDOW window, size_t workspaceIdx
+ }
+ 
+ bool CScrollOverview::selectWindowAtOverviewCursor(bool syncFocus) {
+-    lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
++    lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
++    lastHoverFocusMouseLocal = lastMousePosLocal;
++    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
+ 
+     size_t    workspaceIdx = viewportCurrentWorkspace;
+     PHLWINDOW window       = windowAtOverviewCursor(&workspaceIdx);
+@@ -2716,7 +2923,9 @@ bool CScrollOverview::selectWindowAtOverviewCursor(bool syncFocus) {
+ }
+ 
+ void CScrollOverview::selectHoveredWorkspace() {
+-    lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
++    lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
++    lastHoverFocusMouseLocal = lastMousePosLocal;
++    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
+ 
+     size_t     workspaceIdx = viewportCurrentWorkspace;
+     const auto WORKSPACE    = workspaceAtOverviewCursor(&workspaceIdx);
+@@ -2732,11 +2941,41 @@ void CScrollOverview::selectHoveredWorkspace() {
          changeOverviewWorkspace(pMonitor.lock(), WORKSPACE);
      }
  
@@ -256,7 +385,15 @@ index 9d932c6..e190ec0 100644
      damage();
  }
  
-@@ -3327,13 +3523,17 @@ bool CScrollOverview::moveScrollingColumnSelection(bool next) {
+ bool CScrollOverview::windowDispatcherAction(const std::string& action) {
+-    lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
++    lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
++    lastHoverFocusMouseLocal = lastMousePosLocal;
++    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
+ 
+     size_t    workspaceIdx = viewportCurrentWorkspace;
+     PHLWINDOW WINDOW       = windowAtOverviewCursor(&workspaceIdx);
+@@ -3327,13 +3566,17 @@ bool CScrollOverview::moveScrollingColumnSelection(bool next) {
      if (!ALGO || !ALGO->m_scrollingData || ALGO->m_scrollingData->columns.empty())
          return false;
  
@@ -277,7 +414,7 @@ index 9d932c6..e190ec0 100644
          return false;
  
      const auto firstWindowInColumn = [&](const SP<Layout::Tiled::SColumnData>& column) -> PHLWINDOW {
-@@ -3360,7 +3560,9 @@ bool CScrollOverview::moveScrollingColumnSelection(bool next) {
+@@ -3360,7 +3603,9 @@ bool CScrollOverview::moveScrollingColumnSelection(bool next) {
              columns.emplace_back(column);
      }
  
@@ -288,7 +425,7 @@ index 9d932c6..e190ec0 100644
      std::ranges::sort(columns, [PRIMARYHORIZONTAL](const auto& a, const auto& b) {
          const auto getColumnPosition = [PRIMARYHORIZONTAL](const auto& column) {
              if (!column || column->targetDatas.empty() || !column->targetDatas[0])
-@@ -3372,12 +3574,38 @@ bool CScrollOverview::moveScrollingColumnSelection(bool next) {
+@@ -3372,12 +3617,38 @@ bool CScrollOverview::moveScrollingColumnSelection(bool next) {
          return getColumnPosition(a) < getColumnPosition(b);
      });
  
@@ -327,7 +464,7 @@ index 9d932c6..e190ec0 100644
      if (TARGETIDX < 0 || TARGETIDX >= sc<int64_t>(columns.size()))
          return false;
  
-@@ -4456,33 +4684,60 @@ void CScrollOverview::renderWorkspaceBackground(PHLMONITOR monitor, size_t works
+@@ -4456,33 +4727,60 @@ void CScrollOverview::renderWorkspaceBackground(PHLMONITOR monitor, size_t works
          return;
  
      const auto WORKSPACEOFFSET = workspaceOverviewOffset(workspaceIdx, activeIdx, workspacePitch);
@@ -401,7 +538,7 @@ index 9d932c6..e190ec0 100644
  }
  
  void CScrollOverview::renderWorkspaceLive(PHLMONITOR monitor, size_t workspaceIdx, size_t activeIdx, float workspacePitch, float renderScale, int wallpaperMode, const Time::steady_tp& now) {
-@@ -5340,7 +5595,24 @@ void CScrollOverview::close(ECloseMode mode) {
+@@ -5340,7 +5638,24 @@ void CScrollOverview::close(ECloseMode mode) {
          });
      };
  
@@ -428,15 +565,16 @@ index 9d932c6..e190ec0 100644
          if (!SELECTEDWORKSPACE || (FOCUSEDWINDOW && FOCUSEDWINDOW->m_workspace == SELECTEDWORKSPACE))
              closeOnWindow = FOCUSEDWINDOW;
 diff --git a/scrollOverview.hpp b/scrollOverview.hpp
-index c92d23e..02a5cf1 100644
+index c92d23e..0e15906 100644
 --- a/scrollOverview.hpp
 +++ b/scrollOverview.hpp
-@@ -327,6 +327,8 @@ class CScrollOverview : public IOverview {
+@@ -327,6 +327,9 @@ class CScrollOverview : public IOverview {
      bool                             swipe = false;
  
      uint32_t                         lastScrollStepTimeMs = 0;      // event time of the last discrete scroll step, for scroll_event_delay throttling
 +    Vector2D                         lastHoverFocusMouseLocal = {};
 +    uint64_t                         lastHoverFocusTimeMs     = 0;
++    bool                             warpingHoverCursor       = false;
  
      double                           trackpadScrollAccum          = 0.0;
      bool                             trackpadWorkspaceFollowing   = false;
