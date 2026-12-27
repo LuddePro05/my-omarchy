@@ -1,4 +1,5 @@
 [tools]
+coursier = "latest"
 go = "latest"
 java = "latest"
 node = "26.13.1"

@@ -53,8 +53,10 @@ github-cli
 mise
 uv
 rust
+rust-analyzer
 clang
 llvm
+wget
 luarocks
 tree-sitter-cli
 docker
