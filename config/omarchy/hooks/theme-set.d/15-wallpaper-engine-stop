@@ -1,0 +1,5 @@
+#!/bin/bash
+# Stop linux-wallpaperengine when switching Omarchy themes so the new theme's
+# wallpaper is never covered up.
+pkill -x linux-wallpaperengine >/dev/null 2>&1 || true
+rm -f "$HOME/.local/state/omarchy/wallpaper-engine.active"

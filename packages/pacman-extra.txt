@@ -123,3 +123,8 @@ noto-fonts-extra
 # Security / Networking Tools
 metasploit
 wpscan
+steam
+lib32-vulkan-radeon
+glfw
+glew
+glm

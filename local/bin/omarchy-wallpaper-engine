@@ -1,0 +1,379 @@
+#!/usr/bin/env python3
+"""Omarchy <-> Steam Wallpaper Engine bridge.
+
+- Syncs Steam Workshop *video* wallpapers directly into Omarchy's native
+  per-theme background scroll (~/.config/omarchy/backgrounds/<theme>/).
+- Runs interactive *scene* and *web* wallpapers via linux-wallpaperengine
+  on all Hyprland monitors, with login persistence and clean stop/handoff.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+STATE_DIR = HOME / ".local/state/omarchy"
+ACTIVE_FILE = STATE_DIR / "wallpaper-engine.active"
+CURRENT_THEME_FILE = STATE_DIR / "current/theme.name"
+BACKGROUNDS_ROOT = HOME / ".config/omarchy/backgrounds"
+WE_APP_ID = "431960"
+LOG_FILE = Path("/tmp/linux-wallpaperengine.log")
+
+
+def current_theme() -> str:
+    try:
+        name = CURRENT_THEME_FILE.read_text().strip()
+        return name or "catppuccin"
+    except OSError:
+        return "catppuccin"
+
+
+def find_steam_roots() -> list[Path]:
+    candidates = [
+        HOME / ".local/share/Steam",
+        HOME / ".steam/steam",
+        HOME / ".steam/root",
+    ]
+    roots: list[Path] = []
+    seen: set[Path] = set()
+
+    def add_root(p: Path) -> None:
+        try:
+            rp = p.resolve()
+        except OSError:
+            return
+        if rp.is_dir() and rp not in seen:
+            seen.add(rp)
+            roots.append(rp)
+
+    for c in candidates:
+        add_root(c)
+
+    # Also parse libraryfolders.vdf for secondary Steam libraries
+    for r in list(roots):
+        vdf = r / "steamapps/libraryfolders.vdf"
+        if vdf.is_file():
+            try:
+                text = vdf.read_text(errors="ignore")
+                for m in re.finditer(r'"path"\s+"([^"]+)"', text):
+                    add_root(Path(m.group(1)))
+            except OSError:
+                pass
+
+    return roots
+
+
+def find_assets_dir() -> Path | None:
+    for root in find_steam_roots():
+        assets = root / "steamapps/common/wallpaper_engine/assets"
+        if assets.is_dir():
+            return assets
+    return None
+
+
+def discover_wallpapers() -> list[dict]:
+    items: list[dict] = []
+    seen_ids: set[str] = set()
+    for root in find_steam_roots():
+        workshop = root / "steamapps/workshop/content" / WE_APP_ID
+        if not workshop.is_dir():
+            continue
+        for entry in sorted(workshop.iterdir()):
+            if not entry.is_dir() or entry.name in seen_ids:
+                continue
+            proj = entry / "project.json"
+            if not proj.is_file():
+                continue
+            try:
+                data = json.loads(proj.read_text(errors="ignore"))
+            except Exception:
+                continue
+            seen_ids.add(entry.name)
+            wtype = str(data.get("type", "unknown")).lower()
+            title = str(data.get("title") or entry.name).strip()
+            file_rel = str(data.get("file") or "").strip()
+            items.append(
+                {
+                    "id": entry.name,
+                    "title": title,
+                    "type": wtype,
+                    "dir": entry,
+                    "file": (entry / file_rel) if file_rel else None,
+                }
+            )
+    items.sort(key=lambda x: (x["type"] != "video", x["title"].lower()))
+    return items
+
+
+def slugify(text: str) -> str:
+    s = re.sub(r"[^a-zA-Z0-9]+", "-", text.lower()).strip("-")
+    return s[:48] or "wallpaper"
+
+
+def stop_engine(clear_state: bool = True) -> None:
+    subprocess.run(
+        ["pkill", "-x", "linux-wallpaperengine"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    if clear_state and ACTIVE_FILE.exists():
+        try:
+            ACTIVE_FILE.unlink()
+        except OSError:
+            pass
+
+
+def get_monitors() -> list[str]:
+    try:
+        out = subprocess.check_output(["hyprctl", "monitors", "-j"], text=True)
+        mons = [m["name"] for m in json.loads(out) if m.get("name")]
+        if mons:
+            return mons
+    except Exception:
+        pass
+    return ["eDP-1"]
+
+
+def sync_videos(quiet: bool = False) -> int:
+    theme = current_theme()
+    dest_dir = BACKGROUNDS_ROOT / theme
+    dest_dir.mkdir(parents=True, exist_ok=True)
+
+    # Remove stale broken we-* symlinks
+    for p in dest_dir.glob("we-*"):
+        if p.is_symlink() and not p.exists():
+            p.unlink(missing_ok=True)
+
+    linked = 0
+    for item in discover_wallpapers():
+        if item["type"] != "video":
+            continue
+        f = item["file"]
+        if not f or not f.is_file():
+            continue
+        ext = f.suffix.lower() or ".mp4"
+        link_name = f"we-{item['id']}-{slugify(item['title'])}{ext}"
+        target_link = dest_dir / link_name
+        if target_link.is_symlink() or target_link.exists():
+            if target_link.resolve() == f.resolve():
+                linked += 1
+                continue
+            target_link.unlink(missing_ok=True)
+        target_link.symlink_to(f)
+        linked += 1
+
+    if not quiet:
+        print(f"Synced {linked} Wallpaper Engine video(s) into {dest_dir}")
+    return linked
+
+
+def launch_scene(item_or_id: str, extra_args: list[str] | None = None) -> int:
+    lwe = shutil.which("linux-wallpaperengine")
+    if not lwe:
+        print("Error: linux-wallpaperengine not found in PATH.", file=sys.stderr)
+        return 1
+
+    assets = find_assets_dir()
+    if not assets:
+        print(
+            "Error: Wallpaper Engine assets not found.\n"
+            "Install Wallpaper Engine (AppID 431960) in Steam first so\n"
+            "steamapps/common/wallpaper_engine/assets exists.",
+            file=sys.stderr,
+        )
+        return 1
+
+    # Resolve workshop ID -> full directory path if available
+    target = item_or_id
+    for item in discover_wallpapers():
+        if item["id"] == item_or_id:
+            target = str(item["dir"])
+            break
+
+    stop_engine(clear_state=False)
+
+    cmd = [
+        lwe,
+        "--assets-dir",
+        str(assets),
+        "--layer",
+        "background",
+        "--fps",
+        "60",
+        "--no-fullscreen-pause",
+        "--silent",
+    ]
+    for mon in get_monitors():
+        cmd.extend(["--screen-root", mon, "--scaling", "fill"])
+    if extra_args:
+        cmd.extend(extra_args)
+    cmd.append(target)
+
+    LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with open(LOG_FILE, "wb") as log:
+        subprocess.Popen(
+            cmd,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    ACTIVE_FILE.write_text(item_or_id + "\n")
+    print(f"Started Wallpaper Engine ({item_or_id}) on {', '.join(get_monitors())}")
+    return 0
+
+
+def set_wallpaper(spec: str, force_engine: bool = False, extra_args: list[str] | None = None) -> int:
+    items = discover_wallpapers()
+    match = next((it for it in items if it["id"] == spec), None)
+
+    if match and match["type"] == "video" and not force_engine:
+        sync_videos(quiet=True)
+        theme = current_theme()
+        ext = (match["file"].suffix.lower() if match["file"] else ".mp4") or ".mp4"
+        link = BACKGROUNDS_ROOT / theme / f"we-{match['id']}-{slugify(match['title'])}{ext}"
+        stop_engine(clear_state=True)
+        media = str(link if link.exists() else match["file"])
+        subprocess.run(["omarchy", "theme", "bg", "set", media], check=False)
+        print(f"Applied video wallpaper via Omarchy native engine: {match['title']}")
+        return 0
+
+    return launch_scene(spec, extra_args=extra_args)
+
+
+def open_steam_we() -> None:
+    uri = "steam://install/431960" if not find_assets_dir() else "steam://url/SteamWorkshopPage/431960"
+    subprocess.Popen(
+        ["steam", uri],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        stdin=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+
+def pick_interactive() -> int:
+    items = discover_wallpapers()
+    assets = find_assets_dir()
+    active = ACTIVE_FILE.read_text().strip() if ACTIVE_FILE.is_file() else ""
+
+    rows: list[str] = []
+    for it in items:
+        tag = f"[{it['type'].upper():5}]"
+        mark = " *ACTIVE*" if it["id"] == active else ""
+        rows.append(f"{it['id']}\t{tag} {it['title']}{mark}")
+
+    rows.append("__SYNC__\t[ACTION] Sync Steam Workshop videos into Omarchy wallpaper scroll")
+    rows.append("__STOP__\t[ACTION] Stop Wallpaper Engine (return to normal Omarchy background)")
+    rows.append("__STEAM__\t[ACTION] Open Steam / Wallpaper Engine Workshop")
+
+    header_lines = [
+        f"Theme: {current_theme()} | Assets: {'OK' if assets else 'NOT INSTALLED (install Wallpaper Engine in Steam)'} | Workshop items: {len(items)}",
+        "Enter: apply wallpaper | Video items use Omarchy native OWE | Scene/Web use linux-wallpaperengine",
+    ]
+
+    fzf = shutil.which("fzf")
+    if not fzf:
+        for r in rows:
+            print(r)
+        return 0
+
+    proc = subprocess.run(
+        [
+            fzf,
+            "--delimiter=\t",
+            "--with-nth=2",
+            "--layout=reverse",
+            "--border",
+            "--prompt=Wallpaper Engine > ",
+            f"--header={' | '.join(header_lines)}",
+        ],
+        input="\n".join(rows),
+        text=True,
+        stdout=subprocess.PIPE,
+    )
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return 0
+
+    choice = proc.stdout.strip().split("\t", 1)[0]
+    if choice == "__SYNC__":
+        count = sync_videos(quiet=False)
+        subprocess.run(
+            ["omarchy-notification-send", f"Synced {count} Wallpaper Engine video(s) to Omarchy scroll"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        return 0
+    if choice == "__STOP__":
+        stop_engine(clear_state=True)
+        subprocess.run(["owe", "refresh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return 0
+    if choice == "__STEAM__":
+        open_steam_we()
+        return 0
+
+    return set_wallpaper(choice)
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    cmd = args[0] if args else "pick"
+
+    if cmd in ("-h", "--help", "help"):
+        print(
+            "Usage: omarchy-wallpaper-engine <command> [args]\n"
+            "  pick                 Interactive fzf picker (default)\n"
+            "  list                 List downloaded Steam Workshop wallpapers\n"
+            "  sync                 Symlink Workshop videos into Omarchy's background scroll\n"
+            "  set <id> [--engine]  Apply a Workshop wallpaper (video->OWE, scene->linux-wallpaperengine)\n"
+            "  stop                 Stop linux-wallpaperengine and restore Omarchy background\n"
+            "  restore              Re-apply last active Scene wallpaper (for login autostart)\n"
+            "  steam                Open Wallpaper Engine in Steam"
+        )
+        return 0
+
+    if cmd == "pick":
+        return pick_interactive()
+    if cmd == "list":
+        for it in discover_wallpapers():
+            print(f"{it['id']}\t{it['type']:<7}\t{it['title']}")
+        return 0
+    if cmd == "sync":
+        sync_videos(quiet=False)
+        return 0
+    if cmd == "stop":
+        stop_engine(clear_state=True)
+        subprocess.run(["owe", "refresh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return 0
+    if cmd == "restore":
+        if ACTIVE_FILE.is_file():
+            spec = ACTIVE_FILE.read_text().strip()
+            if spec:
+                return launch_scene(spec)
+        return 0
+    if cmd == "steam":
+        open_steam_we()
+        return 0
+    if cmd == "set":
+        if len(args) < 2:
+            print("Usage: omarchy-wallpaper-engine set <workshop-id> [--engine]", file=sys.stderr)
+            return 1
+        force = "--engine" in args[2:]
+        extra = [a for a in args[2:] if a != "--engine"]
+        return set_wallpaper(args[1], force_engine=force, extra_args=extra)
+
+    print(f"Unknown command: {cmd}", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
