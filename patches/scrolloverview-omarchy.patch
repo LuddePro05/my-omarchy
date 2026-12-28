@@ -11,7 +11,7 @@ index 1e51dfc..17e2457 100644
  file(GLOB_RECURSE SRC "*.cpp")
  
 diff --git a/scrollOverview.cpp b/scrollOverview.cpp
-index 9d932c6..b007332 100644
+index 9d932c6..74d054f 100644
 --- a/scrollOverview.cpp
 +++ b/scrollOverview.cpp
 @@ -36,6 +36,7 @@
@@ -98,29 +98,17 @@ index 9d932c6..b007332 100644
      return std::clamp(offset, 0.0, MAXOFFSET);
  }
  
-@@ -1116,7 +1170,9 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
+@@ -1116,7 +1170,8 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
          PMONITOR && PMONITOR->m_activeWorkspace ? getOverviewWindowToShow(Fullscreen::controller()->getFullscreenWindow(PMONITOR->m_activeWorkspace)) : PHLWINDOW{};
      emitFullscreenVisibilityState(initialFullscreenWindow ? initialFullscreenWindow : Desktop::focusState()->window(), true);
  
 -    lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
 +    lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
 +    lastHoverFocusMouseLocal = lastMousePosLocal;
-+    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
  
      auto onMouseMove = [this](Vector2D, Event::SCallbackInfo& info) {
          if (info.cancelled)
-@@ -1144,7 +1200,9 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
-         const float    DRAGTHRESHOLD         = ScrollOverview::Config::getDragThreshold(pMonitor.lock()) * (pMonitor ? pMonitor->m_scale : 1.F);
-         const float    DRAGTHRESHOLDSQ       = std::pow(DRAGTHRESHOLD, 2);
- 
--        lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
-+        lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
-+    lastHoverFocusMouseLocal = lastMousePosLocal;
-+    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
- 
-         const auto beginScrollingPanAtPoint = [&](const Vector2D& point) {
-             auto WORKSPACE = workspaceAtOverviewPoint(point);
-@@ -1222,6 +1280,138 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
+@@ -1222,6 +1277,138 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
          if (scrollingPanPointerDown)
              updateScrollingPan();
  
@@ -259,62 +247,7 @@ index 9d932c6..b007332 100644
          //  highlightHoverDebug();
      };
  
-@@ -1230,7 +1420,9 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
-             return;
- 
-         info.cancelled    = true;
--        lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
-+        lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
-+    lastHoverFocusMouseLocal = lastMousePosLocal;
-+    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
-         requestInputFrame();
-     };
- 
-@@ -1395,7 +1587,9 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
-         };
- 
-         if (event.button == MAIN_BUTTON) {
--            lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
-+            lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
-+    lastHoverFocusMouseLocal = lastMousePosLocal;
-+    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
- 
-             if (event.state == WL_POINTER_BUTTON_STATE_PRESSED) {
-                 if (beginSubmapMouseClickPending(event.button))
-@@ -1415,7 +1609,9 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
-         }
- 
-         if (event.button == SECONDARY_DRAG_BUTTON && !INVERT_DRAG_MODE) {
--            lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
-+            lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
-+    lastHoverFocusMouseLocal = lastMousePosLocal;
-+    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
- 
-             if (event.state == WL_POINTER_BUTTON_STATE_PRESSED) {
-                 if (beginSubmapMouseClickPending(event.button))
-@@ -1451,7 +1647,9 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
-         }
- 
-         if (event.button == RESIZE_BUTTON) {
--            lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
-+            lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
-+    lastHoverFocusMouseLocal = lastMousePosLocal;
-+    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
- 
-             if (event.state == WL_POINTER_BUTTON_STATE_PRESSED) {
-                 beginSubmapMouseClickPending(event.button);
-@@ -1496,7 +1694,9 @@ CScrollOverview::CScrollOverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITO
-         if (event.button != SECONDARY_DRAG_BUTTON || !INVERT_DRAG_MODE)
-             return;
- 
--        lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
-+        lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
-+    lastHoverFocusMouseLocal = lastMousePosLocal;
-+    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
- 
-         if (event.state == WL_POINTER_BUTTON_STATE_PRESSED) {
-             if (beginSubmapMouseClickPending(event.button))
-@@ -2610,7 +2810,12 @@ PHLWORKSPACE CScrollOverview::workspaceAtOverviewPoint(const Vector2D& point, si
+@@ -2610,7 +2797,12 @@ PHLWORKSPACE CScrollOverview::workspaceAtOverviewPoint(const Vector2D& point, si
                                                                  workspaceOverviewOffset(workspaceIdx, activeWorkspaceIndex(), getWorkspaceRenderedPitch(MONITOR, scale->value(), layout)),
                                                                  layout);
  
@@ -328,29 +261,7 @@ index 9d932c6..b007332 100644
              if (hoveredWorkspaceIdx)
                  *hoveredWorkspaceIdx = workspaceIdx;
  
-@@ -2707,7 +2912,9 @@ bool CScrollOverview::selectOverviewWindow(PHLWINDOW window, size_t workspaceIdx
- }
- 
- bool CScrollOverview::selectWindowAtOverviewCursor(bool syncFocus) {
--    lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
-+    lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
-+    lastHoverFocusMouseLocal = lastMousePosLocal;
-+    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
- 
-     size_t    workspaceIdx = viewportCurrentWorkspace;
-     PHLWINDOW window       = windowAtOverviewCursor(&workspaceIdx);
-@@ -2716,7 +2923,9 @@ bool CScrollOverview::selectWindowAtOverviewCursor(bool syncFocus) {
- }
- 
- void CScrollOverview::selectHoveredWorkspace() {
--    lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
-+    lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
-+    lastHoverFocusMouseLocal = lastMousePosLocal;
-+    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
- 
-     size_t     workspaceIdx = viewportCurrentWorkspace;
-     const auto WORKSPACE    = workspaceAtOverviewCursor(&workspaceIdx);
-@@ -2732,11 +2941,41 @@ void CScrollOverview::selectHoveredWorkspace() {
+@@ -2732,6 +2924,34 @@ void CScrollOverview::selectHoveredWorkspace() {
          changeOverviewWorkspace(pMonitor.lock(), WORKSPACE);
      }
  
@@ -385,15 +296,7 @@ index 9d932c6..b007332 100644
      damage();
  }
  
- bool CScrollOverview::windowDispatcherAction(const std::string& action) {
--    lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
-+    lastMousePosLocal        = getOverviewMousePosLocal(pMonitor.lock());
-+    lastHoverFocusMouseLocal = lastMousePosLocal;
-+    lastHoverFocusTimeMs     = Time::millis(Time::steadyNow());
- 
-     size_t    workspaceIdx = viewportCurrentWorkspace;
-     PHLWINDOW WINDOW       = windowAtOverviewCursor(&workspaceIdx);
-@@ -3327,13 +3566,17 @@ bool CScrollOverview::moveScrollingColumnSelection(bool next) {
+@@ -3327,13 +3547,17 @@ bool CScrollOverview::moveScrollingColumnSelection(bool next) {
      if (!ALGO || !ALGO->m_scrollingData || ALGO->m_scrollingData->columns.empty())
          return false;
  
@@ -414,7 +317,7 @@ index 9d932c6..b007332 100644
          return false;
  
      const auto firstWindowInColumn = [&](const SP<Layout::Tiled::SColumnData>& column) -> PHLWINDOW {
-@@ -3360,7 +3603,9 @@ bool CScrollOverview::moveScrollingColumnSelection(bool next) {
+@@ -3360,7 +3584,9 @@ bool CScrollOverview::moveScrollingColumnSelection(bool next) {
              columns.emplace_back(column);
      }
  
@@ -425,7 +328,7 @@ index 9d932c6..b007332 100644
      std::ranges::sort(columns, [PRIMARYHORIZONTAL](const auto& a, const auto& b) {
          const auto getColumnPosition = [PRIMARYHORIZONTAL](const auto& column) {
              if (!column || column->targetDatas.empty() || !column->targetDatas[0])
-@@ -3372,12 +3617,38 @@ bool CScrollOverview::moveScrollingColumnSelection(bool next) {
+@@ -3372,12 +3598,38 @@ bool CScrollOverview::moveScrollingColumnSelection(bool next) {
          return getColumnPosition(a) < getColumnPosition(b);
      });
  
@@ -464,7 +367,7 @@ index 9d932c6..b007332 100644
      if (TARGETIDX < 0 || TARGETIDX >= sc<int64_t>(columns.size()))
          return false;
  
-@@ -4456,33 +4727,60 @@ void CScrollOverview::renderWorkspaceBackground(PHLMONITOR monitor, size_t works
+@@ -4456,33 +4708,60 @@ void CScrollOverview::renderWorkspaceBackground(PHLMONITOR monitor, size_t works
          return;
  
      const auto WORKSPACEOFFSET = workspaceOverviewOffset(workspaceIdx, activeIdx, workspacePitch);
@@ -538,7 +441,7 @@ index 9d932c6..b007332 100644
  }
  
  void CScrollOverview::renderWorkspaceLive(PHLMONITOR monitor, size_t workspaceIdx, size_t activeIdx, float workspacePitch, float renderScale, int wallpaperMode, const Time::steady_tp& now) {
-@@ -5340,7 +5638,24 @@ void CScrollOverview::close(ECloseMode mode) {
+@@ -5340,7 +5619,24 @@ void CScrollOverview::close(ECloseMode mode) {
          });
      };
  
