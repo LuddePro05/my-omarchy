@@ -123,11 +123,24 @@ def stop_engine(clear_state: bool = True) -> None:
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
+    subprocess.run(
+        ["pkill", "-f", "omarchy-wallpaper-engine _watch"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
     if clear_state and ACTIVE_FILE.exists():
         try:
             ACTIVE_FILE.unlink()
         except OSError:
             pass
+
+
+def current_bg_target() -> str:
+    bg = STATE_DIR / "current/background"
+    try:
+        return os.readlink(bg)
+    except OSError:
+        return ""
 
 
 def get_monitors() -> list[str]:
@@ -218,7 +231,7 @@ def launch_scene(item_or_id: str, extra_args: list[str] | None = None) -> int:
 
     LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
     with open(LOG_FILE, "wb") as log:
-        subprocess.Popen(
+        proc = subprocess.Popen(
             cmd,
             stdout=log,
             stderr=subprocess.STDOUT,
@@ -228,8 +241,42 @@ def launch_scene(item_or_id: str, extra_args: list[str] | None = None) -> int:
 
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     ACTIVE_FILE.write_text(item_or_id + "\n")
+
+    # Watch Omarchy's background symlink while linux-wallpaperengine is running
+    # so switching back via Super+Ctrl+Space / Omarchy background picker stops
+    # linux-wallpaperengine automatically.
+    subprocess.Popen(
+        [sys.executable, __file__, "_watch", str(proc.pid), current_bg_target()],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        stdin=subprocess.DEVNULL,
+        start_new_session=True,
+    )
     print(f"Started Wallpaper Engine ({item_or_id}) on {', '.join(get_monitors())}")
     return 0
+
+
+def watch_handoff(lwe_pid: int, initial_bg: str) -> int:
+    import time
+
+    while True:
+        time.sleep(1.0)
+        # Exit if linux-wallpaperengine is no longer running
+        try:
+            os.kill(lwe_pid, 0)
+        except OSError:
+            return 0
+        if current_bg_target() != initial_bg:
+            try:
+                os.kill(lwe_pid, signal.SIGTERM)
+            except OSError:
+                pass
+            if ACTIVE_FILE.exists():
+                try:
+                    ACTIVE_FILE.unlink()
+                except OSError:
+                    pass
+            return 0
 
 
 def set_wallpaper(spec: str, force_engine: bool = False, extra_args: list[str] | None = None) -> int:
@@ -359,6 +406,10 @@ def main() -> int:
             spec = ACTIVE_FILE.read_text().strip()
             if spec:
                 return launch_scene(spec)
+        return 0
+    if cmd == "_watch":
+        if len(args) >= 3:
+            return watch_handoff(int(args[1]), args[2])
         return 0
     if cmd == "steam":
         open_steam_we()
