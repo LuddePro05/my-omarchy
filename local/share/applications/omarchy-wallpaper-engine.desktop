@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Name=Wallpaper Engine
+Comment=Pick and run Steam Wallpaper Engine wallpapers natively on Omarchy
+Exec=xdg-terminal-exec --app-id=TUI.float -e /home/ludde/.local/bin/omarchy-wallpaper-engine pick
+Icon=steam_icon_431960
+Terminal=false
+Type=Application
+StartupNotify=true
+Categories=Utility;Settings;
+Keywords=wallpaper;steam;background;animated;
