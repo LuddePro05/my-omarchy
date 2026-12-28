@@ -217,7 +217,7 @@ def launch_scene(item_or_id: str, extra_args: list[str] | None = None) -> int:
         "--assets-dir",
         str(assets),
         "--layer",
-        "background",
+        "bottom",
         "--fps",
         "60",
         "--no-fullscreen-pause",
