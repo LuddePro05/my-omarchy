@@ -1,4 +1,5 @@
 # AUR-only packages (installed via yay / omarchy pkg aur add)
 ai.storyteller.pdfcraft
-artcraft-launcher
+artcraft-launcher-bin
+effectcraft-bin
 notion-app-electron
